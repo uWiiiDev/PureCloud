@@ -4263,10 +4263,18 @@
             }
 
             previewHtml = `
-                <div class="preview-media-wrap" id="gallery-media-wrap">
+                <div class="preview-media-wrap gallery-zoom-container" id="gallery-media-wrap">
                     ${galleryPrev ? `<button type="button" class="gallery-nav-btn gallery-prev-btn" id="btn-gallery-prev" title="Vorheriges Bild (Pfeil links)">❮</button>` : ''}
-                    <img src="${streamUrl}" alt="${esc(file.name)}" id="gallery-current-img">
+                    <div class="gallery-stage" id="gallery-stage">
+                        <img src="${streamUrl}" alt="${esc(file.name)}" id="gallery-current-img" draggable="false">
+                    </div>
                     ${galleryNext ? `<button type="button" class="gallery-nav-btn gallery-next-btn" id="btn-gallery-next" title="Nächstes Bild (Pfeil rechts)">❯</button>` : ''}
+                    <div class="gallery-zoom-toolbar" id="gallery-zoom-toolbar">
+                        <button type="button" class="gallery-zoom-btn" id="btn-gallery-zoom-out" title="Verkleinern (− / Scrollen)">−</button>
+                        <span class="gallery-zoom-label" id="gallery-zoom-label" title="Zoom-Stufe">100%</span>
+                        <button type="button" class="gallery-zoom-btn" id="btn-gallery-zoom-in" title="Vergrößern (+ / Scrollen)">+</button>
+                        <button type="button" class="gallery-zoom-btn" id="btn-gallery-zoom-reset" title="Zurücksetzen (100% / Doppelklick)">↺</button>
+                    </div>
                     ${galleryCounter ? `<div class="gallery-counter">${galleryCounter}</div>` : ''}
                 </div>
             `;
@@ -4316,59 +4324,222 @@
             </div>
         `, file.category === 'pdf' || file.category === 'image' || file.category === 'video');
 
-        if (galleryPrev) {
-            $('#btn-gallery-prev')?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                openFileModal(galleryPrev);
-            });
-        }
-        if (galleryNext) {
-            $('#btn-gallery-next')?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                openFileModal(galleryNext);
-            });
-        }
+        if (file.category === 'image') {
+            const wrapEl = $('#gallery-media-wrap');
+            const imgEl = $('#gallery-current-img');
+            const zoomLabel = $('#gallery-zoom-label');
+            let scale = 1;
+            let translateX = 0;
+            let translateY = 0;
+            let isDragging = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let initialTx = 0;
+            let initialTy = 0;
 
-        if (galleryPrev || galleryNext) {
+            const clamp = () => {
+                if (scale <= 1) {
+                    translateX = 0;
+                    translateY = 0;
+                    return;
+                }
+                const maxTx = Math.max(0, (imgEl.offsetWidth * (scale - 1)) / 2 + 100);
+                const maxTy = Math.max(0, (imgEl.offsetHeight * (scale - 1)) / 2 + 100);
+                translateX = Math.min(maxTx, Math.max(-maxTx, translateX));
+                translateY = Math.min(maxTy, Math.max(-maxTy, translateY));
+            };
+
+            const renderTransform = (animate = true) => {
+                if (!imgEl) return;
+                imgEl.style.transition = animate ? 'transform 0.15s ease-out' : 'none';
+                imgEl.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+                if (scale > 1) {
+                    imgEl.style.cursor = isDragging ? 'grabbing' : 'grab';
+                } else {
+                    imgEl.style.cursor = 'zoom-in';
+                }
+                if (zoomLabel) zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+            };
+
+            const setZoom = (newScale, animate = true) => {
+                scale = Math.min(5, Math.max(1, Math.round(newScale * 10) / 10));
+                clamp();
+                renderTransform(animate);
+            };
+
+            $('#btn-gallery-zoom-in')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setZoom(scale + 0.35);
+            });
+            $('#btn-gallery-zoom-out')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setZoom(scale - 0.35);
+            });
+            $('#btn-gallery-zoom-reset')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setZoom(1);
+            });
+
+            // Wheel Zoom
+            wrapEl?.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const step = e.deltaY < 0 ? 0.25 : -0.25;
+                setZoom(scale + step);
+            }, { passive: false });
+
+            // Double Click Toggle (2.5x vs 1x)
+            imgEl?.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+                if (scale > 1.05) {
+                    setZoom(1);
+                } else {
+                    setZoom(2.5);
+                }
+            });
+
+            // Mouse Pan / Drag
+            const onMouseDown = (e) => {
+                if (e.button !== 0 || scale <= 1) return;
+                e.preventDefault();
+                isDragging = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                initialTx = translateX;
+                initialTy = translateY;
+                renderTransform(false);
+            };
+
+            const onMouseMove = (e) => {
+                if (!isDragging) return;
+                translateX = initialTx + (e.clientX - dragStartX);
+                translateY = initialTy + (e.clientY - dragStartY);
+                clamp();
+                renderTransform(false);
+            };
+
+            const onMouseUp = () => {
+                if (isDragging) {
+                    isDragging = false;
+                    renderTransform(true);
+                }
+            };
+
+            imgEl?.addEventListener('mousedown', onMouseDown);
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+
+            // Touch Gestures: Pinch-to-zoom & Pan when zoomed, Swipe when scale === 1
+            let touchStartX = 0;
+            let touchStartY = 0;
+            let pinchStartDist = 0;
+            let pinchStartScale = 1;
+
+            const getTouchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+            wrapEl?.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+                    pinchStartScale = scale;
+                } else if (e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    initialTx = translateX;
+                    initialTy = translateY;
+                    if (scale > 1) {
+                        isDragging = true;
+                    }
+                }
+            }, { passive: true });
+
+            wrapEl?.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && pinchStartDist > 0) {
+                    const dist = getTouchDist(e.touches[0], e.touches[1]);
+                    const ratio = dist / pinchStartDist;
+                    setZoom(pinchStartScale * ratio, false);
+                } else if (e.touches.length === 1 && isDragging && scale > 1) {
+                    translateX = initialTx + (e.touches[0].clientX - touchStartX);
+                    translateY = initialTy + (e.touches[0].clientY - touchStartY);
+                    clamp();
+                    renderTransform(false);
+                }
+            }, { passive: true });
+
+            wrapEl?.addEventListener('touchend', (e) => {
+                if (e.touches.length < 2) pinchStartDist = 0;
+                if (isDragging) {
+                    isDragging = false;
+                    renderTransform(true);
+                }
+                if (scale <= 1 && e.changedTouches.length === 1) {
+                    const diffX = e.changedTouches[0].clientX - touchStartX;
+                    const diffY = e.changedTouches[0].clientY - touchStartY;
+                    if (Math.abs(diffX) > 50 && Math.abs(diffY) < 60) {
+                        if (diffX > 0 && galleryPrev) {
+                            cleanupImageListeners();
+                            openFileModal(galleryPrev);
+                        } else if (diffX < 0 && galleryNext) {
+                            cleanupImageListeners();
+                            openFileModal(galleryNext);
+                        }
+                    }
+                }
+            }, { passive: true });
+
+            // Keyboard Shortcuts: Zoom (+ / - / 0) and Gallery Navigation (ArrowLeft / ArrowRight)
             const onGalleryKey = (e) => {
-                if (e.key === 'ArrowLeft' && galleryPrev) {
+                if (['input', 'textarea'].includes(document.activeElement?.tagName?.toLowerCase())) return;
+                if (e.key === 'ArrowLeft' && galleryPrev && scale <= 1) {
                     e.preventDefault();
-                    window.removeEventListener('keydown', onGalleryKey);
+                    cleanupImageListeners();
                     openFileModal(galleryPrev);
-                } else if (e.key === 'ArrowRight' && galleryNext) {
+                } else if (e.key === 'ArrowRight' && galleryNext && scale <= 1) {
                     e.preventDefault();
-                    window.removeEventListener('keydown', onGalleryKey);
+                    cleanupImageListeners();
                     openFileModal(galleryNext);
+                } else if (e.key === '+' || e.key === '=') {
+                    e.preventDefault();
+                    setZoom(scale + 0.35);
+                } else if (e.key === '-') {
+                    e.preventDefault();
+                    setZoom(scale - 0.35);
+                } else if (e.key === '0') {
+                    e.preventDefault();
+                    setZoom(1);
                 }
             };
             window.addEventListener('keydown', onGalleryKey);
+
+            function cleanupImageListeners() {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                window.removeEventListener('keydown', onGalleryKey);
+            }
+
+            if (galleryPrev) {
+                $('#btn-gallery-prev')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cleanupImageListeners();
+                    openFileModal(galleryPrev);
+                });
+            }
+            if (galleryNext) {
+                $('#btn-gallery-next')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cleanupImageListeners();
+                    openFileModal(galleryNext);
+                });
+            }
 
             const modalEl = $('#modal-container');
             if (modalEl) {
                 const observer = new MutationObserver(() => {
                     if (modalEl.classList.contains('hidden')) {
-                        window.removeEventListener('keydown', onGalleryKey);
+                        cleanupImageListeners();
                         observer.disconnect();
                     }
                 });
                 observer.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
             }
-
-            // Mobile touch swipe gestures
-            let touchStartX = 0;
-            const wrapEl = $('#gallery-media-wrap');
-            wrapEl?.addEventListener('touchstart', (e) => {
-                touchStartX = e.changedTouches[0].screenX;
-            }, { passive: true });
-            wrapEl?.addEventListener('touchend', (e) => {
-                const touchEndX = e.changedTouches[0].screenX;
-                const diff = touchEndX - touchStartX;
-                if (diff > 50 && galleryPrev) {
-                    openFileModal(galleryPrev);
-                } else if (diff < -50 && galleryNext) {
-                    openFileModal(galleryNext);
-                }
-            }, { passive: true });
         }
 
         $('#modal-btn-ocr')?.addEventListener('click', () => {
