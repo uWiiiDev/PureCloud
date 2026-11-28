@@ -52,9 +52,9 @@ Fokussierte, extrem schnelle und zu **100 % autarke** selbstgehostete Datei-Clou
 
 ---
 
-## 📖 Ausführliches Benutzerhandbuch
-Für eine detaillierte Anleitung aller Funktionen, Tastenkürzel und Schritt-für-Schritt-Anleitungen siehe:  
-👉 **[HILFE.md — Vollständiges Benutzerhandbuch](HILFE.md)**
+## 📖 Handbuch & IT-Sicherheitskonzept
+* 📘 **[HILFE.md — Vollständiges Benutzerhandbuch](HILFE.md):** Schritt-für-Schritt-Anleitung aller Funktionen, Tastenkürzel und praktischer Tipps.
+* 🛡️ **[SICHERHEITSKONZEPT.md — IT-Sicherheitskonzept](SICHERHEITSKONZEPT.md):** Detailliertes IT-Sicherheitskonzept, STRIDE-Bedrohungsanalyse und Sicherheitsnachweis nach **BSI IT-Grundschutz** und **ISO/IEC 27001**.
 
 ---
 

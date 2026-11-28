@@ -193,3 +193,9 @@ Administratoren finden unter **`👤 Profil`** ➔ **`⚙️`** umfangreiche Ver
   * Weboffice-Server-URL und JWT-Sicherheitsschlüssel frei konfigurieren.
   * Aufbewahrungsdauer für den Papierkorb festlegen.
 * **🩺 Selbsttest & Diagnose:** 32 automatisierte Systemprüfungen und E2E-Workflows zur Überprüfung der Servergesundheit.
+
+---
+
+## 🛡️ IT-Sicherheitskonzept & Compliance
+Für Audit-Nachweise, BSI IT-Grundschutz und ISO/IEC 27001 Konformität steht ein dediziertes Sicherheitsdokument bereit:  
+👉 **[SICHERHEITSKONZEPT.md — IT-Sicherheitskonzept ansehen](SICHERHEITSKONZEPT.md)**
