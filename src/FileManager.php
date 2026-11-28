@@ -3064,7 +3064,12 @@ class FileManager
             throw new RuntimeException('Physische Datei nicht gefunden.');
         }
 
-        $exif = @exif_read_data($path, 0, true);
+        try {
+            $exif = @exif_read_data($path, null, true);
+        } catch (\Throwable) {
+            $exif = false;
+        }
+
         if (!$exif) {
             return [
                 'has_exif' => false,
