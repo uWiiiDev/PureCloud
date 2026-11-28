@@ -25,6 +25,7 @@ class Auth
     public static function startSession(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
+            session_name('PURECLOUD_SESSID');
             @ini_set('session.use_strict_mode', '1');
             @ini_set('session.use_only_cookies', '1');
             if (!headers_sent()) {

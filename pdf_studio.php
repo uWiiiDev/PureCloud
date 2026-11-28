@@ -55,5 +55,6 @@ $targetUrl = PdfStudio::buildHandoffUrl(
     $canWrite
 );
 
+session_write_close();
 header('Location: ' . $targetUrl);
 exit;

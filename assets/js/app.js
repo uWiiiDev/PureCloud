@@ -4023,7 +4023,7 @@
     }
 
     function openPdfStudio(file) {
-        window.open(`pdf_studio.php?id=${file.id}`, '_blank');
+        window.open(`pdf_studio.php?id=${file.id}`, '_blank', 'noopener,noreferrer');
     }
 
     function openCreateOfficeModal(type, targetFolderId) {
@@ -4174,6 +4174,7 @@
             openPdfSignModal(file);
         });
         $('#modal-btn-pdf-studio')?.addEventListener('click', () => {
+            closeModal();
             openPdfStudio(file);
         });
         $('#modal-btn-vault')?.addEventListener('click', () => {
