@@ -280,6 +280,12 @@ $bootData = [
 
                 <div class="top-actions" id="folder-write-actions">
                     <div class="dropdown-wrap">
+                        <button type="button" class="btn btn-ghost btn-sm notif-btn" id="btn-notifications" title="Benachrichtigungen">
+                            🔔<span id="notif-badge" class="notif-badge hidden">0</span>
+                        </button>
+                        <div id="notifications-menu" class="dropdown-menu hidden notif-dropdown"></div>
+                    </div>
+                    <div class="dropdown-wrap">
                         <button type="button" class="btn btn-ghost btn-sm" id="btn-undo" title="Keine Aktion zum Rückgängigmachen (Strg+Z)" disabled style="opacity:0.4">↩️</button>
                         <div id="undo-history-menu" class="dropdown-menu hidden" style="min-width:275px;max-width:340px"></div>
                     </div>

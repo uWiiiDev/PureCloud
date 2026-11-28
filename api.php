@@ -1099,6 +1099,7 @@ try {
             if (isset($input['enforce_2fa'])) {
                 Database::setSetting('enforce_2fa', !empty($input['enforce_2fa']) ? '1' : '0');
             }
+            AuditLogger::log('settings.update', 'Systemeinstellungen durch Administrator geändert.', severity: AuditLogger::SEVERITY_INFO);
             jsonResponse(['ok' => true, 'settings' => Database::getSettings()]);
 
         case 'quick_search':
@@ -1253,6 +1254,58 @@ try {
                 throw new RuntimeException('Nur für Administratoren.');
             }
             jsonResponse(['ok' => true, 'report' => FunctionalTestSuite::run()]);
+
+        case 'notifications':
+            jsonResponse([
+                'ok'           => true,
+                'unread_count' => NotificationManager::getUnreadCount($userId),
+                'items'        => NotificationManager::getRecent($userId, 25),
+            ]);
+
+        case 'notifications_mark_read':
+            $nid = isset($_POST['id']) ? (int)$_POST['id'] : null;
+            NotificationManager::markAsRead($userId, $nid);
+            jsonResponse([
+                'ok'           => true,
+                'unread_count' => NotificationManager::getUnreadCount($userId),
+            ]);
+
+        case 'notifications_delete':
+            $nid = (int)($_POST['id'] ?? 0);
+            NotificationManager::delete($userId, $nid);
+            jsonResponse(['ok' => true]);
+
+        case 'admin_download_backup':
+            if ($user['role'] !== 'admin') {
+                throw new RuntimeException('Nur für Administratoren.');
+            }
+            $zipPath = BackupManager::createBackup();
+            BackupManager::streamBackup($zipPath);
+            exit;
+
+        case 'admin_audit_logs':
+            if ($user['role'] !== 'admin') {
+                throw new RuntimeException('Nur für Administratoren.');
+            }
+            $filters = [
+                'severity'     => (string)($_GET['severity'] ?? ''),
+                'audit_action' => (string)($_GET['audit_action'] ?? ''),
+                'search'       => (string)($_GET['search'] ?? ''),
+            ];
+            $limit  = (int)($_GET['limit'] ?? 50);
+            $offset = (int)($_GET['offset'] ?? 0);
+            jsonResponse(array_merge(['ok' => true], AuditLogger::query($filters, $limit, $offset)));
+
+        case 'admin_export_audit_csv':
+            if ($user['role'] !== 'admin') {
+                throw new RuntimeException('Nur für Administratoren.');
+            }
+            $filters = [
+                'severity' => (string)($_GET['severity'] ?? ''),
+                'search'   => (string)($_GET['search'] ?? ''),
+            ];
+            AuditLogger::exportCsv($filters);
+            exit;
 
         default:
             jsonResponse(['ok' => false, 'error' => 'Unbekannte Aktion: ' . $action], 400);

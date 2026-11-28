@@ -62,7 +62,8 @@ Mit dem integrierten Weboffice (OnlyOffice) können Sie Office-Dokumente direkt 
 * **Namenskonflikte:** Sollte eine Datei bereits existieren, fragt PureCloud, ob Sie die Datei überschreiben (Vorversion wird archiviert), beide behalten oder überspringen möchten.
 
 ### Integrierte Werkzeuge
-* **Bilder & Multimedia:** Schnelle Bildanzeige, Video-/Audio-Streaming und PDF-Vorschau.
+* **Bilder & Multimedia (Fotogalerie / Lightbox):** Schnelle Bildanzeige, Video-/Audio-Streaming und PDF-Vorschau. In der Bildansicht können Sie mit den Pfeiltasten (**`←`** / **`→`**), den Bildschirmpfeilen oder per Wischgeste auf dem Smartphone unterbrechungsfrei durch alle Fotos des Ordners blättern (`Bild X von Y`).
+* **🔔 Benachrichtigungen bei Uploads:** Sobald Gäste über einen Freigabelink Dateien in einen digitalen Briefkasten hochladen, informiert Sie das Glockensymbol in der oberen Leiste. Ein Klick führt direkt in den Zielordner.
 * **ZIP-Dateien:** Archive direkt im Browser öffnen, ansehen oder serverseitig entpacken.
 * **Farb-Tags & Notizen:** Weisen Sie Dateien 6 dezente Farbpunkte zu oder hinterlegen Sie Notizen, die auch über den Filter auffindbar sind.
 
@@ -163,6 +164,7 @@ Steuern Sie PureCloud wie eine native Desktop-Anwendung:
 | **`Strg + Z`** | Letzte Datei-Aktion rückgängig machen |
 | **`F2`** | Ausgewähltes Element umbenennen |
 | **`Leertaste`** | Schnellvorschau der Datei öffnen / schließen |
+| **`←` / `→`** *(in Bildvorschau)* | Vorheriges / Nächstes Foto in der Galerie anzeigen |
 | **`Entf`** | Ausgewählte Datei(en) in den Papierkorb verschieben |
 | **`Esc`** | Geöffneten Dialog, Menü oder Vorschau schließen |
 | **`Strg + S`** *(im Weboffice)* | Sofortiges Zwischenspeichern der Datei nach PureCloud auslösen |
@@ -189,9 +191,10 @@ Administratoren finden unter **`👤 Profil`** ➔ **`⚙️`** umfangreiche Ver
 * **👪 Gruppen & 📂 Gruppenordner:** Teams bilden und gemeinsame Ordner mit Leserechten zuweisen.
 * **⚙️ Einstellungen:**
   * Cloud-Name anpassen.
-  * Weboffice ein- oder ausschalten.
-  * Weboffice-Server-URL und JWT-Sicherheitsschlüssel frei konfigurieren.
-  * Aufbewahrungsdauer für den Papierkorb festlegen.
+  * Weboffice & PDF-Werkstatt ein- oder ausschalten und URLs frei konfigurieren.
+  * Aufbewahrungsdauer für den Papierkorb und Passwortrichtlinien festlegen.
+  * **📦 1-Klick Disaster-Recovery Backup:** Erstellt per Knopfdruck einen konsistenten SQLite-Snapshot samt Konfiguration als ZIP-Archiv zum Download.
+* **🛡️ Audit & Protokoll:** Revisionssichere Aufzeichnung aller sicherheitsrelevanten Vorgänge (Anmeldungen, Sperren, Admin-Eingriffe, Freigaben) inklusive Filterung und CSV-Export für Audits (ISO 27001 / BSI IT-Grundschutz).
 * **🩺 Selbsttest & Diagnose:** 32 automatisierte Systemprüfungen und E2E-Workflows zur Überprüfung der Servergesundheit.
 
 ---

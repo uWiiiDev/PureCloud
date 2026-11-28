@@ -120,6 +120,7 @@ class UserManager
 
         $newUserId = (int)$pdo->lastInsertId();
         self::createDefaultFolders($newUserId);
+        AuditLogger::log('user.create', "Neuer Benutzer \"$username\" ($role, {$quotaMb} MB) erstellt.", severity: AuditLogger::SEVERITY_INFO);
 
         return $newUserId;
     }
@@ -164,6 +165,7 @@ class UserManager
                 ':id' => $targetId,
             ]);
         }
+        AuditLogger::log('user.update', "Benutzer #$targetId aktualisiert (Rolle: $role, Aktiv: " . ($isActive ? 'ja' : 'nein') . ").", severity: AuditLogger::SEVERITY_INFO);
     }
 
     public static function deleteUser(int $adminUserId, int $targetId): void
@@ -181,6 +183,7 @@ class UserManager
         }
 
         $pdo->prepare('DELETE FROM users WHERE id = :id')->execute([':id' => $targetId]);
+        AuditLogger::log('user.delete', "Benutzer #$targetId endgültig gelöscht.", severity: AuditLogger::SEVERITY_WARNING);
     }
 
     public static function changeOwnPassword(int $userId, string $currentPassword, string $newPassword, string $displayName = '', string $email = ''): void

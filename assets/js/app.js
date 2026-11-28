@@ -756,6 +756,105 @@
         updateUserSidebar();
         initBrowserHistory();
         loadCurrentView();
+        initNotifications();
+    }
+
+    async function initNotifications() {
+        await refreshNotifications();
+        if (!state.notifInterval) {
+            state.notifInterval = setInterval(refreshNotifications, 60000);
+        }
+        $('#btn-notifications')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleNotificationsMenu();
+        });
+    }
+
+    async function refreshNotifications() {
+        if (!state.user) return;
+        try {
+            const res = await apiGet({ action: 'notifications' });
+            state.notifications = res.items || [];
+            const badge = $('#notif-badge');
+            if (badge) {
+                if (res.unread_count > 0) {
+                    badge.textContent = res.unread_count > 99 ? '99+' : String(res.unread_count);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+        } catch (_) {}
+    }
+
+    function toggleNotificationsMenu() {
+        const menu = $('#notifications-menu');
+        if (!menu) return;
+        const isHidden = menu.classList.contains('hidden');
+        $('#new-action-menu')?.classList.add('hidden');
+        $('#undo-history-menu')?.classList.add('hidden');
+        if (isHidden) {
+            renderNotificationsMenu();
+            menu.classList.remove('hidden');
+        } else {
+            menu.classList.add('hidden');
+        }
+    }
+
+    function renderNotificationsMenu() {
+        const menu = $('#notifications-menu');
+        if (!menu) return;
+        const items = state.notifications || [];
+        const unreadCount = items.filter((n) => !n.is_read).length;
+
+        menu.innerHTML = `
+            <div class="notif-header">
+                <span>🔔 Benachrichtigungen ${unreadCount > 0 ? `(${unreadCount} neu)` : ''}</span>
+                ${unreadCount > 0 ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-mark-all-read" style="font-size:0.75rem;padding:0.15rem 0.4rem">Alle gelesen</button>` : ''}
+            </div>
+            ${items.length === 0 ? `
+                <div class="notif-empty">
+                    <div style="font-size:1.5rem;margin-bottom:0.25rem">📭</div>
+                    Keine Benachrichtigungen vorhanden
+                </div>
+            ` : items.map((n) => `
+                <div class="notif-item ${n.is_read ? '' : 'unread'}" data-notif-id="${n.id}" data-notif-link="${esc(n.link || '')}">
+                    <div class="notif-title">
+                        ${n.type === 'share_upload' ? '📤' : 'ℹ️'}
+                        <span>${esc(n.title)}</span>
+                    </div>
+                    <div class="notif-msg">${esc(n.message)}</div>
+                    <div class="notif-time">${esc(n.created_at)} UTC</div>
+                </div>
+            `).join('')}
+        `;
+
+        $('#btn-mark-all-read', menu)?.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            try {
+                await apiPost('notifications_mark_read');
+                await refreshNotifications();
+                renderNotificationsMenu();
+            } catch (_) {}
+        });
+
+        $$('[data-notif-id]', menu).forEach((el) => {
+            el.addEventListener('click', async () => {
+                const id = Number(el.dataset.notifId);
+                const link = el.dataset.notifLink;
+                try {
+                    await apiPost('notifications_mark_read', { id });
+                    await refreshNotifications();
+                } catch (_) {}
+                menu.classList.add('hidden');
+                if (link && link.startsWith('?folder=')) {
+                    const fId = Number(link.replace('?folder=', ''));
+                    if (!isNaN(fId)) {
+                        openFolder(fId);
+                    }
+                }
+            });
+        });
     }
 
     function showTwoFactorCard(res) {
@@ -4113,8 +4212,27 @@
         const dlUrl = `api.php?action=download&id=${file.id}`;
         let previewHtml = '';
 
+        let galleryPrev = null;
+        let galleryNext = null;
+        let galleryCounter = '';
+
         if (file.category === 'image') {
-            previewHtml = `<div class="preview-media-wrap"><img src="${streamUrl}" alt="${esc(file.name)}"></div>`;
+            const imageFiles = (state.files || []).filter((f) => f.category === 'image' && !f.is_encrypted);
+            const currentImgIdx = imageFiles.findIndex((f) => f.id === file.id);
+            if (imageFiles.length > 1 && currentImgIdx !== -1) {
+                galleryPrev = imageFiles[(currentImgIdx - 1 + imageFiles.length) % imageFiles.length];
+                galleryNext = imageFiles[(currentImgIdx + 1) % imageFiles.length];
+                galleryCounter = `Bild ${currentImgIdx + 1} von ${imageFiles.length}`;
+            }
+
+            previewHtml = `
+                <div class="preview-media-wrap" id="gallery-media-wrap">
+                    ${galleryPrev ? `<button type="button" class="gallery-nav-btn gallery-prev-btn" id="btn-gallery-prev" title="Vorheriges Bild (Pfeil links)">❮</button>` : ''}
+                    <img src="${streamUrl}" alt="${esc(file.name)}" id="gallery-current-img">
+                    ${galleryNext ? `<button type="button" class="gallery-nav-btn gallery-next-btn" id="btn-gallery-next" title="Nächstes Bild (Pfeil rechts)">❯</button>` : ''}
+                    ${galleryCounter ? `<div class="gallery-counter">${galleryCounter}</div>` : ''}
+                </div>
+            `;
         } else if (file.category === 'video') {
             previewHtml = `<div class="preview-media-wrap"><video controls autoplay src="${streamUrl}"></video></div>`;
         } else if (file.category === 'pdf') {
@@ -4160,6 +4278,61 @@
                 </div>
             </div>
         `, file.category === 'pdf' || file.category === 'image' || file.category === 'video');
+
+        if (galleryPrev) {
+            $('#btn-gallery-prev')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openFileModal(galleryPrev);
+            });
+        }
+        if (galleryNext) {
+            $('#btn-gallery-next')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openFileModal(galleryNext);
+            });
+        }
+
+        if (galleryPrev || galleryNext) {
+            const onGalleryKey = (e) => {
+                if (e.key === 'ArrowLeft' && galleryPrev) {
+                    e.preventDefault();
+                    window.removeEventListener('keydown', onGalleryKey);
+                    openFileModal(galleryPrev);
+                } else if (e.key === 'ArrowRight' && galleryNext) {
+                    e.preventDefault();
+                    window.removeEventListener('keydown', onGalleryKey);
+                    openFileModal(galleryNext);
+                }
+            };
+            window.addEventListener('keydown', onGalleryKey);
+
+            const modalEl = $('#modal-container');
+            if (modalEl) {
+                const observer = new MutationObserver(() => {
+                    if (modalEl.classList.contains('hidden')) {
+                        window.removeEventListener('keydown', onGalleryKey);
+                        observer.disconnect();
+                    }
+                });
+                observer.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            // Mobile touch swipe gestures
+            let touchStartX = 0;
+            const wrapEl = $('#gallery-media-wrap');
+            wrapEl?.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+            wrapEl?.addEventListener('touchend', (e) => {
+                const touchEndX = e.changedTouches[0].screenX;
+                const diff = touchEndX - touchStartX;
+                if (diff > 50 && galleryPrev) {
+                    openFileModal(galleryPrev);
+                } else if (diff < -50 && galleryNext) {
+                    openFileModal(galleryNext);
+                }
+            }, { passive: true });
+        }
 
         $('#modal-btn-ocr')?.addEventListener('click', () => {
             openOcrModal(file);
@@ -7854,6 +8027,7 @@
     document.addEventListener('click', () => {
         $('#new-action-menu')?.classList.add('hidden');
         $('#undo-history-menu')?.classList.add('hidden');
+        $('#notifications-menu')?.classList.add('hidden');
         state.filterMenuOpen = false;
         $('#th-filter-menu')?.classList.add('hidden');
     });
@@ -8975,6 +9149,7 @@
                     <button type="button" class="tab-btn ${activeTab === 'adm-groups' ? 'active' : ''}" data-adm-tab="adm-groups">👪 Gruppen (${groups.length})</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-group-folders' ? 'active' : ''}" data-adm-tab="adm-group-folders">📂 Gruppenordner (${groupFolders.length})</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-settings' ? 'active' : ''}" data-adm-tab="adm-settings">🛠️ System</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-audit' ? 'active' : ''}" data-adm-tab="adm-audit">🛡️ Audit & Protokoll</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-update' ? 'active' : ''}" data-adm-tab="adm-update">🚀 GitHub Update</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-diagnostics' ? 'active' : ''}" data-adm-tab="adm-diagnostics">🩺 Selbsttest</button>
                 </div>
@@ -9206,6 +9381,58 @@
                             <button type="button" class="btn btn-secondary btn-sm" id="btn-adm-find-duplicates">🔍 Duplikate suchen</button>
                         </div>
                     </div>
+
+                    <div style="border:1px solid var(--border);border-left:3px solid var(--primary);border-radius:10px;padding:0.85rem;background:var(--bg);margin-top:0.75rem">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+                            <div>
+                                <h4 style="margin:0 0 0.2rem">📦 1-Klick Disaster-Recovery Backup</h4>
+                                <div class="small muted">Erstellt einen konsistenten atomaren SQLite-Snapshot und sichert alle Einstellungen als ZIP-Archiv.</div>
+                            </div>
+                            <a href="api.php?action=admin_download_backup" class="btn btn-primary btn-sm" download>⬇️ Backup herunterladen (.zip)</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="adm-audit" class="${activeTab === 'adm-audit' ? '' : 'hidden'}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem">
+                        <div style="display:flex;gap:0.5rem;align-items:center;flex:1;max-width:440px">
+                            <input type="search" id="adm-audit-search" class="input" placeholder="Aktion, Benutzer, IP suchen…" style="height:34px;font-size:0.84rem">
+                            <select id="adm-audit-sev" class="input" style="height:34px;font-size:0.84rem;width:130px">
+                                <option value="">Alle Schweregrade</option>
+                                <option value="info">Info</option>
+                                <option value="warning">Warnung</option>
+                                <option value="danger">Kritisch</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;gap:0.4rem;align-items:center">
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-audit" title="Aktualisieren">🔄</button>
+                            <a href="api.php?action=admin_export_audit_csv" class="btn btn-ghost btn-sm" id="btn-export-audit-csv" title="Als CSV herunterladen">📥 CSV Export</a>
+                        </div>
+                    </div>
+                    <div class="file-table-wrap" style="max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">
+                        <table class="audit-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:135px">Zeitpunkt</th>
+                                    <th style="width:115px">Benutzer</th>
+                                    <th style="width:110px">IP-Adresse</th>
+                                    <th style="width:150px">Aktion</th>
+                                    <th style="width:75px">Grad</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adm-audit-tbody">
+                                <tr><td colspan="6" class="empty-cell">Lade Audit-Protokoll…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.6rem;font-size:0.8rem;color:var(--text-muted)">
+                        <span id="adm-audit-count">0 Einträge</span>
+                        <div style="display:flex;gap:0.4rem">
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-audit-prev" disabled>◀ Vorherige</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-audit-next" disabled>Nächste ▶</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="adm-update" class="${activeTab === 'adm-update' ? '' : 'hidden'}">
@@ -9307,9 +9534,12 @@
                 btn.addEventListener('click', () => {
                     $$('[data-adm-tab]', body).forEach((b) => b.classList.remove('active'));
                     btn.classList.add('active');
-                    ['adm-users', 'adm-groups', 'adm-group-folders', 'adm-settings', 'adm-update', 'adm-diagnostics'].forEach((id) => {
+                    ['adm-users', 'adm-groups', 'adm-group-folders', 'adm-settings', 'adm-audit', 'adm-update', 'adm-diagnostics'].forEach((id) => {
                         $(`#${id}`, body)?.classList.toggle('hidden', btn.dataset.admTab !== id);
                     });
+                    if (btn.dataset.admTab === 'adm-audit') {
+                        loadAuditLogs(0);
+                    }
                     if (btn.dataset.admTab === 'adm-update' && !updateLoaded) {
                         loadUpdateInfo();
                     }
@@ -9318,6 +9548,82 @@
                     }
                 });
             });
+
+            let auditOffset = 0;
+            const auditLimit = 25;
+            let auditSearchDebounce = null;
+
+            async function loadAuditLogs(offset = 0) {
+                auditOffset = offset;
+                const tbody = $('#adm-audit-tbody', body);
+                if (!tbody) return;
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">Lade Einträge…</td></tr>';
+                const search = $('#adm-audit-search', body)?.value.trim() || '';
+                const sev = $('#adm-audit-sev', body)?.value || '';
+
+                const csvBtn = $('#btn-export-audit-csv', body);
+                if (csvBtn) {
+                    csvBtn.href = `api.php?action=admin_export_audit_csv&search=${encodeURIComponent(search)}&severity=${encodeURIComponent(sev)}`;
+                }
+
+                try {
+                    const res = await apiGet({
+                        action: 'admin_audit_logs',
+                        search,
+                        severity: sev,
+                        limit: auditLimit,
+                        offset: auditOffset,
+                    });
+                    const logs = res.logs || [];
+                    const total = res.total || 0;
+
+                    if (logs.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">Keine Einträge gefunden.</td></tr>';
+                    } else {
+                        tbody.innerHTML = logs.map((l) => `
+                            <tr>
+                                <td style="white-space:nowrap;font-size:0.75rem">${esc(l.timestamp)}</td>
+                                <td><strong>${esc(l.username)}</strong></td>
+                                <td style="font-family:monospace;font-size:0.75rem">${esc(l.ip_address || '—')}</td>
+                                <td><code style="font-size:0.75rem;padding:0.1rem 0.3rem;background:var(--bg);border:1px solid var(--border);border-radius:3px">${esc(l.action)}</code></td>
+                                <td><span class="severity-pill ${esc(l.severity)}">${esc(l.severity)}</span></td>
+                                <td style="word-break:break-word">${esc(l.details || '—')}</td>
+                            </tr>
+                        `).join('');
+                    }
+
+                    const countEl = $('#adm-audit-count', body);
+                    if (countEl) {
+                        const from = total === 0 ? 0 : auditOffset + 1;
+                        const to = Math.min(total, auditOffset + logs.length);
+                        countEl.textContent = `Zeige ${from}–${to} von ${total} Einträgen`;
+                    }
+
+                    const prevBtn = $('#btn-audit-prev', body);
+                    const nextBtn = $('#btn-audit-next', body);
+                    if (prevBtn) prevBtn.disabled = auditOffset <= 0;
+                    if (nextBtn) nextBtn.disabled = auditOffset + auditLimit >= total;
+                } catch (err) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="color:#ef4444">Fehler: ${esc(err.message)}</td></tr>`;
+                }
+            }
+
+            $('#adm-audit-search', body)?.addEventListener('input', () => {
+                clearTimeout(auditSearchDebounce);
+                auditSearchDebounce = setTimeout(() => loadAuditLogs(0), 300);
+            });
+            $('#adm-audit-sev', body)?.addEventListener('change', () => loadAuditLogs(0));
+            $('#btn-refresh-audit', body)?.addEventListener('click', () => loadAuditLogs(auditOffset));
+            $('#btn-audit-prev', body)?.addEventListener('click', () => {
+                if (auditOffset > 0) loadAuditLogs(Math.max(0, auditOffset - auditLimit));
+            });
+            $('#btn-audit-next', body)?.addEventListener('click', () => {
+                loadAuditLogs(auditOffset + auditLimit);
+            });
+
+            if (activeTab === 'adm-audit') {
+                loadAuditLogs(0);
+            }
 
             async function loadUpdateInfo() {
                 const badge = $('#adm-update-badge', body);

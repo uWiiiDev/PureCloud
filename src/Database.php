@@ -56,6 +56,11 @@ class Database
         return $pdo;
     }
 
+    public static function pdo(): PDO
+    {
+        return self::get();
+    }
+
     private static function migrate(PDO $pdo, bool $isNew): void
     {
         $pdo->exec("
@@ -271,6 +276,37 @@ class Database
                 FOREIGN KEY (bundle_id) REFERENCES bundles(id) ON DELETE CASCADE,
                 FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL DEFAULT (datetime('now')),
+                user_id INTEGER NULL,
+                username TEXT NOT NULL DEFAULT 'System',
+                ip_address TEXT NOT NULL DEFAULT '',
+                user_agent TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL,
+                details TEXT NULL,
+                severity TEXT NOT NULL DEFAULT 'info',
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_time ON audit_logs(timestamp DESC);
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id);
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                type TEXT NOT NULL DEFAULT 'share_upload',
+                link TEXT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read, created_at DESC);
         ");
 
         // Auto-migrate 2FA columns on existing users table

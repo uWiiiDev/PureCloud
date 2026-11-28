@@ -219,6 +219,25 @@ if ($share['item_type'] === 'folder' && in_array($mode, ['upload', 'readwrite'],
             $uploadSuccess = $uploadedCount === 1
                 ? '1 Datei wurde erfolgreich hochgeladen.'
                 : "$uploadedCount Dateien wurden erfolgreich hochgeladen.";
+
+            // Notify share owner about new guest upload
+            NotificationManager::notify(
+                userId: $ownerId,
+                title: 'Neuer Upload in Freigabe',
+                message: $uploadedCount === 1
+                    ? "Ein Gast hat eine neue Datei in den freigegebenen Ordner „{$rootItem['name']}“ hochgeladen."
+                    : "Ein Gast hat $uploadedCount Dateien in den freigegebenen Ordner „{$rootItem['name']}“ hochgeladen.",
+                type: 'share_upload',
+                link: '?folder=' . $activeFolderId
+            );
+
+            AuditLogger::log(
+                action: 'share.guest_upload',
+                details: "$uploadedCount Datei(en) durch Gast in Freigabe „{$rootItem['name']}“ hochgeladen.",
+                userId: $ownerId,
+                username: 'Gast (Freigabe)',
+                severity: AuditLogger::SEVERITY_INFO
+            );
         } else {
             $uploadError = 'Keine gültige Datei ausgewählt.';
         }

@@ -176,6 +176,24 @@ class Auth
         }
     }
 
+    public static function requireLogin(): array
+    {
+        $user = self::currentUser();
+        if (!$user) {
+            throw new \RuntimeException('Anmeldung erforderlich.');
+        }
+        return $user;
+    }
+
+    public static function requireAdmin(): array
+    {
+        $user = self::requireLogin();
+        if (($user['role'] ?? '') !== 'admin') {
+            throw new \RuntimeException('Nur für Administratoren zugänglich.');
+        }
+        return $user;
+    }
+
     public static function currentUser(): ?array
     {
         self::startSession();
@@ -344,7 +362,15 @@ class Auth
         if ($remember) {
             self::issueRememberToken($userId);
         }
-        return self::currentUser() ?? [];
+        $user = self::currentUser() ?? [];
+        AuditLogger::log(
+            action: 'auth.login.success',
+            details: 'Erfolgreiche Anmeldung an der PureCloud.',
+            userId: $userId,
+            username: $user['username'] ?? null,
+            severity: AuditLogger::SEVERITY_INFO
+        );
+        return $user;
     }
 
     public static function login(string $username, string $password, bool $remember = false): ?array
@@ -365,6 +391,13 @@ class Auth
         $stmt->execute([':u' => trim($username)]);
         $user = $stmt->fetch();
         if (!$user || !password_verify($password, $user['password_hash'])) {
+            AuditLogger::log(
+                action: 'auth.login.failed',
+                details: 'Fehlgeschlagener Anmeldeversuch für Benutzer "' . $username . '".',
+                userId: $user ? (int)$user['id'] : null,
+                username: $username,
+                severity: AuditLogger::SEVERITY_WARNING
+            );
             self::recordFailedAttempt('login_ip', null, 3, 600, 600);
             if ($uClean !== '') {
                 self::recordFailedAttempt('login_user', $uClean, 3, 600, 600);
@@ -489,6 +522,16 @@ class Auth
     public static function logout(): void
     {
         self::startSession();
+        $cur = self::currentUser();
+        if ($cur) {
+            AuditLogger::log(
+                action: 'auth.logout',
+                details: 'Benutzer hat sich abgemeldet.',
+                userId: (int)$cur['id'],
+                username: (string)$cur['username'],
+                severity: AuditLogger::SEVERITY_INFO
+            );
+        }
         self::clearRememberToken();
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {

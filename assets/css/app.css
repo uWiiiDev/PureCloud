@@ -2890,3 +2890,202 @@ html[data-theme="light"] .alert-success {
     border: none;
     display: block;
 }
+
+/* ==========================================================================
+   Notifications Badge & Dropdown Menu
+   ========================================================================== */
+.notif-btn {
+    position: relative;
+    font-size: 1.05rem;
+}
+
+.notif-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 9999px;
+    min-width: 16px;
+    text-align: center;
+    line-height: 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.notif-dropdown {
+    min-width: 310px;
+    max-width: 360px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding: 0;
+}
+
+.notif-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.84rem;
+    font-weight: 600;
+    background: var(--bg-card);
+}
+
+.notif-item {
+    display: flex;
+    flex-direction: column;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.notif-item:hover {
+    background: var(--bg-card);
+}
+
+.notif-item.unread {
+    background: rgba(14, 165, 233, 0.08);
+    border-left: 3px solid var(--primary);
+}
+
+.notif-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.2rem;
+}
+
+.notif-msg {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.notif-time {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 0.3rem;
+}
+
+.notif-empty {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
+/* ==========================================================================
+   Image Gallery / Lightbox Navigation Overlay
+   ========================================================================== */
+.preview-media-wrap {
+    position: relative;
+    user-select: none;
+}
+
+.gallery-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(15, 23, 42, 0.65);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    z-index: 10;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.gallery-nav-btn:hover {
+    background: rgba(15, 23, 42, 0.95);
+    transform: translateY(-50%) scale(1.08);
+}
+
+.gallery-prev-btn {
+    left: 12px;
+}
+
+.gallery-next-btn {
+    right: 12px;
+}
+
+.gallery-counter {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.75);
+    color: #ffffff;
+    padding: 3px 12px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    z-index: 10;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* ==========================================================================
+   Admin Audit & Protokoll Badges & Table
+   ========================================================================== */
+.audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+
+.audit-table th,
+.audit-table td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+
+.audit-table th {
+    background: var(--bg-card);
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.severity-pill {
+    display: inline-block;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.severity-pill.info {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.severity-pill.warning {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.severity-pill.danger {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
