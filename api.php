@@ -4,11 +4,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/src/bootstrap.php';
 
 use Cloud\AppUpdater;
+use Cloud\AuditLogger;
 use Cloud\Auth;
+use Cloud\BackupManager;
 use Cloud\CryptoVault;
 use Cloud\Database;
 use Cloud\FileManager;
 use Cloud\FunctionalTestSuite;
+use Cloud\NotificationManager;
 use Cloud\OnlyOffice;
 use Cloud\PdfStudio;
 use Cloud\SelfTest;

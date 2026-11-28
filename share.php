@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/src/bootstrap.php';
 
+use Cloud\AuditLogger;
 use Cloud\Auth;
 use Cloud\CryptoVault;
 use Cloud\Database;
 use Cloud\FileManager;
+use Cloud\NotificationManager;
 use Cloud\OnlyOffice;
 use Cloud\ShareManager;
 
