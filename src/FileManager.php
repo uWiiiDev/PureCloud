@@ -1870,11 +1870,16 @@ class FileManager
 
         $size = (int)filesize($filePath);
         $disposition = $inline ? 'inline' : 'attachment';
-        $safeFilename = str_replace(['"', "\r", "\n"], '', $downloadName);
+        $asciiFallback = str_replace(
+            ['ä', 'ö', 'ü', 'Ä', 'Ö', 'Ü', 'ß', '"', "\r", "\n"],
+            ['ae', 'oe', 'ue', 'Ae', 'Oe', 'Ue', 'ss', '', '', ''],
+            $downloadName
+        );
+        $asciiFallback = preg_replace('/[^\x20-\x7E]/', '', $asciiFallback) ?: 'document.pdf';
 
         header('Content-Type: ' . $mimeType);
         header('Accept-Ranges: bytes');
-        header('Content-Disposition: ' . $disposition . '; filename="' . $safeFilename . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
+        header('Content-Disposition: ' . $disposition . '; filename="' . $asciiFallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
         header('X-Content-Type-Options: nosniff');
         header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox");
 
