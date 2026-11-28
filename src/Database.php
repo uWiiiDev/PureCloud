@@ -355,11 +355,13 @@ class Database
         $pdo = self::get();
         $rows = $pdo->query('SELECT key, value FROM settings')->fetchAll();
         $out = [
-            'app_name'             => 'PureCloud',
-            'enable_webdav'        => '1',
-            'onlyoffice_enabled'   => '1',
-            'trash_retention_days' => '30',
-            'default_quota_mb'     => '5120',
+            'app_name'              => 'PureCloud',
+            'enable_webdav'         => '1',
+            'onlyoffice_enabled'    => '1',
+            'onlyoffice_url'        => 'https://office.runready.cloud',
+            'onlyoffice_jwt_secret' => 'de11c2b19303b1974dc21fec5daa6a73ad737015b8934d50d8949d818ed5fd30',
+            'trash_retention_days'  => '30',
+            'default_quota_mb'      => '5120',
         ];
         foreach ($rows as $r) {
             $out[$r['key']] = $r['value'];

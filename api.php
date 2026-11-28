@@ -917,6 +917,12 @@ try {
             if (isset($input['onlyoffice_enabled'])) {
                 Database::setSetting('onlyoffice_enabled', !empty($input['onlyoffice_enabled']) ? '1' : '0');
             }
+            if (isset($input['onlyoffice_url']) && trim((string)$input['onlyoffice_url']) !== '') {
+                Database::setSetting('onlyoffice_url', rtrim(trim((string)$input['onlyoffice_url']), '/'));
+            }
+            if (isset($input['onlyoffice_jwt_secret']) && trim((string)$input['onlyoffice_jwt_secret']) !== '') {
+                Database::setSetting('onlyoffice_jwt_secret', trim((string)$input['onlyoffice_jwt_secret']));
+            }
             if (isset($input['github_repo']) && trim((string)$input['github_repo']) !== '') {
                 Database::setSetting('github_repo', trim((string)$input['github_repo']));
             }

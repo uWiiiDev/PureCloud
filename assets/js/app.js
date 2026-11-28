@@ -8868,6 +8868,16 @@
                                 <span>Weboffice (OnlyOffice) für Word-, Excel- & PowerPoint-Dokumente aktivieren</span>
                             </label>
                         </div>
+                        <div class="form-row" style="margin-bottom:0.75rem;padding:0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+                            <div style="flex:2">
+                                <label class="small muted">Weboffice-Server URL</label>
+                                <input type="url" name="onlyoffice_url" class="input" value="${esc(settings.onlyoffice_url || 'https://office.runready.cloud')}" placeholder="https://office.runready.cloud">
+                            </div>
+                            <div style="flex:2">
+                                <label class="small muted">JWT Secret / Schlüssel (Sicherheit)</label>
+                                <input type="password" name="onlyoffice_jwt_secret" class="input" value="${esc(settings.onlyoffice_jwt_secret || '')}" placeholder="Schlüssel eintragen">
+                            </div>
+                        </div>
                         <div class="form-row" style="margin-bottom:0.75rem">
                             <div style="flex:2">
                                 <label class="small muted">GitHub Repository (Owner/Repo)</label>
@@ -9577,6 +9587,8 @@
                         app_name: fd.get('app_name'),
                         enable_webdav: fd.get('enable_webdav') === '1',
                         onlyoffice_enabled: fd.get('onlyoffice_enabled') === '1',
+                        onlyoffice_url: fd.get('onlyoffice_url') || '',
+                        onlyoffice_jwt_secret: fd.get('onlyoffice_jwt_secret') || '',
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
