@@ -227,21 +227,39 @@ class OnlyOffice
                 return ['error' => 1, 'message' => 'Missing download URL'];
             }
 
-            // Download edited file from OnlyOffice
+            // Validate URL and prevent SSRF to metadata/internal addresses
+            $parsed = parse_url($downloadUrl);
+            if (!isset($parsed['scheme'], $parsed['host']) || !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) {
+                return ['error' => 1, 'message' => 'Invalid download URL scheme'];
+            }
+            $host = strtolower($parsed['host']);
+            if (in_array($host, ['169.254.169.254', 'metadata.google.internal', 'instance-data', '127.0.0.1', 'localhost'], true)) {
+                return ['error' => 1, 'message' => 'Forbidden download host'];
+            }
+
+            $tmpPath = Database::CHUNKS_DIR . '/off_cb_' . bin2hex(random_bytes(8));
+            $fp = fopen($tmpPath, 'wb');
+            if (!$fp) {
+                return ['error' => 1, 'message' => 'Failed to create temp file'];
+            }
+
+            // Stream edited file directly to disk to minimize PHP memory footprint
             $ch = curl_init($downloadUrl);
             curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FILE           => $fp,
                 CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => false,
-                CURLOPT_TIMEOUT        => 90,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_TIMEOUT        => 120,
             ]);
-            $content = curl_exec($ch);
+            $execOk = curl_exec($ch);
             $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $err = curl_error($ch);
             curl_close($ch);
+            fclose($fp);
 
-            if ($httpCode !== 200 || !is_string($content) || strlen($content) === 0) {
+            if (!$execOk || $httpCode !== 200 || !is_file($tmpPath) || filesize($tmpPath) === 0) {
+                @unlink($tmpPath);
                 return ['error' => 1, 'message' => 'Failed to fetch updated file from OnlyOffice: ' . ($err ?: "HTTP $httpCode")];
             }
 
@@ -250,13 +268,15 @@ class OnlyOffice
             $stmt->execute([':id' => $fileId]);
             $file = $stmt->fetch();
             if (!$file) {
+                @unlink($tmpPath);
                 return ['error' => 1, 'message' => 'File not found in storage'];
             }
 
             $ownerId = (int)$file['owner_id'];
-            $newSize = strlen($content);
+            $newSize = (int)filesize($tmpPath);
             $diffBytes = $newSize - (int)$file['size_bytes'];
             if ($diffBytes > 0 && !Auth::canFitBytes($ownerId, $diffBytes)) {
+                @unlink($tmpPath);
                 return ['error' => 1, 'message' => 'Quota exceeded'];
             }
 
@@ -268,11 +288,15 @@ class OnlyOffice
             $newStorageName = bin2hex(random_bytes(16)) . ($ext !== '' ? '.' . $ext : '');
             $filePath = Database::FILES_DIR . '/' . $newStorageName;
 
-            if (file_put_contents($filePath, $content, LOCK_EX) === false) {
-                return ['error' => 1, 'message' => 'Failed to write updated file to disk'];
+            if (!rename($tmpPath, $filePath)) {
+                if (!copy($tmpPath, $filePath)) {
+                    @unlink($tmpPath);
+                    return ['error' => 1, 'message' => 'Failed to write updated file to disk'];
+                }
+                @unlink($tmpPath);
             }
 
-            $sha256 = hash('sha256', $content);
+            $sha256 = hash_file('sha256', $filePath);
             $upd = $pdo->prepare("
                 UPDATE files
                 SET storage_name = :sname,

@@ -50,7 +50,7 @@ if ($shareToken !== '') {
     $canEdit = ($share['mode'] === 'readwrite');
     $userId = 999000 + (int)$share['id'];
     if (isset($_GET['guest_name']) && trim((string)$_GET['guest_name']) !== '') {
-        $_SESSION['guest_name_' . $share['id']] = trim((string)$_GET['guest_name']);
+        $_SESSION['guest_name_' . $share['id']] = mb_substr(strip_tags(trim((string)$_GET['guest_name'])), 0, 40);
     }
     $userName = $_SESSION['guest_name_' . $share['id']] ?? ('Gast ' . substr(session_id(), 0, 4));
 } else {
@@ -144,7 +144,7 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
     </div>
     <div id="editor-container"></div>
     <script>
-        const config = <?= json_encode($editorData['config'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+        const config = <?= json_encode($editorData['config'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         config.events = config.events || {};
         config.events.onAppReady = function() {
             const loader = document.getElementById('loading');
