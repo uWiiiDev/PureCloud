@@ -344,6 +344,7 @@
         $('#modal-body').innerHTML = htmlContent;
         dialog.classList.toggle('modal-lg', large === true || large === 'lg');
         dialog.classList.toggle('modal-xl', large === 'xl');
+        dialog.classList.toggle('modal-fullscreen', large === 'fullscreen');
         backdrop.classList.remove('hidden');
 
         if (wasHidden && state.user) {
@@ -356,6 +357,7 @@
 
     function closeModal(fromHistory = false) {
         const backdrop = $('#modal-backdrop');
+        const dialog = $('#modal-dialog');
         if (backdrop.classList.contains('hidden')) return;
 
         if (activeOcrWorker) {
@@ -368,8 +370,17 @@
             activeVoiceStream = null;
         }
 
+        const wasFullscreen = dialog?.classList.contains('modal-fullscreen');
+        if (dialog) {
+            dialog.classList.remove('modal-fullscreen', 'modal-lg', 'modal-xl');
+        }
+
         backdrop.classList.add('hidden');
         $('#modal-body').innerHTML = '';
+
+        if (wasFullscreen) {
+            loadCurrentView();
+        }
 
         if (!fromHistory && history.state?.modal) {
             history.back();
@@ -2156,6 +2167,14 @@
                 </button>
             `;
 
+            if (!isFolder && isOfficeFile(item.name)) {
+                itemsHtml += `
+                    <button type="button" class="dropdown-item" data-ctx-act="weboffice">
+                        📝 Im Weboffice bearbeiten
+                    </button>
+                `;
+            }
+
             // Open location if in search or if item has folder_path
             if (item.folder_path || (state.search && state.search.trim() !== '')) {
                 itemsHtml += `
@@ -2517,6 +2536,9 @@
         }
         html += `
             <button type="button" class="dropdown-item" data-bg-act="new_folder">📁 Neuer Ordner</button>
+            <button type="button" class="dropdown-item" data-bg-act="new_office_docx">📘 Neues Word-Dokument</button>
+            <button type="button" class="dropdown-item" data-bg-act="new_office_xlsx">📗 Neue Excel-Tabelle</button>
+            <button type="button" class="dropdown-item" data-bg-act="new_office_pptx">📙 Neue Präsentation</button>
             <button type="button" class="dropdown-item" data-bg-act="new_text">📝 Neue Textdatei</button>
             <button type="button" class="dropdown-item" data-bg-act="new_template">📄 Aus Vorlage erstellen…</button>
             <button type="button" class="dropdown-item" data-bg-act="voice_memo">🎙️ Sprachnotiz aufnehmen</button>
@@ -2546,6 +2568,12 @@
                     pasteClipboard(targetFolderId);
                 } else if (act === 'new_folder') {
                     $('#btn-new-folder')?.click();
+                } else if (act === 'new_office_docx') {
+                    openCreateOfficeModal('docx', targetFolderId);
+                } else if (act === 'new_office_xlsx') {
+                    openCreateOfficeModal('xlsx', targetFolderId);
+                } else if (act === 'new_office_pptx') {
+                    openCreateOfficeModal('pptx', targetFolderId);
                 } else if (act === 'new_text') {
                     $('#btn-new-text')?.click();
                 } else if (act === 'new_template') {
@@ -2967,6 +2995,10 @@
     // Individual Row Actions
     async function handleItemAction(act, item) {
         switch (act) {
+            case 'weboffice':
+                openOfficeEditorModal(item);
+                break;
+
             case 'download':
                 const targetKey = `${item.type}:${item.id}`;
                 const targetItems = state.selected.has(targetKey) ? Array.from(state.selected.values()) : [item];
@@ -3525,7 +3557,20 @@
         }
     }
 
-    // Create / Edit Text File Modal
+    // Create Office & Text File Modals
+    $('#btn-new-office-docx')?.addEventListener('click', () => {
+        $('#new-action-menu')?.classList.add('hidden');
+        openCreateOfficeModal('docx', state.currentFolderId);
+    });
+    $('#btn-new-office-xlsx')?.addEventListener('click', () => {
+        $('#new-action-menu')?.classList.add('hidden');
+        openCreateOfficeModal('xlsx', state.currentFolderId);
+    });
+    $('#btn-new-office-pptx')?.addEventListener('click', () => {
+        $('#new-action-menu')?.classList.add('hidden');
+        openCreateOfficeModal('pptx', state.currentFolderId);
+    });
+
     $('#btn-new-text')?.addEventListener('click', () => {
         openTextEditorModal(null, 'notiz.md', '');
     });
@@ -3871,10 +3916,90 @@
         });
     }
 
+    function isOfficeFile(fileName) {
+        if (!fileName) return false;
+        const ext = fileName.split('.').pop().toLowerCase();
+        return ['docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odt', 'ods', 'odp', 'rtf'].includes(ext);
+    }
+
+    function openOfficeEditorModal(file) {
+        const officeUrl = `office.php?id=${file.id}`;
+        openModal(`📄 ${esc(file.name)}`, `
+            <div class="office-modal-header-tools">
+                <div class="office-tools-left">
+                    <span class="office-badge">Weboffice</span>
+                    <span class="muted small">${formatBytes(file.size_bytes)}</span>
+                </div>
+                <div class="office-tools-right">
+                    <a href="${officeUrl}" target="_blank" class="btn btn-ghost btn-sm" title="In separatem Browser-Tab im Vollbild öffnen">↗️ Vollbild-Tab</a>
+                    <a href="api.php?action=download&id=${file.id}" class="btn btn-ghost btn-sm" title="Datei herunterladen">⬇️ Herunterladen</a>
+                </div>
+            </div>
+            <div class="office-modal-frame-wrap">
+                <iframe id="office-modal-iframe" src="${officeUrl}" allowfullscreen></iframe>
+            </div>
+        `, 'fullscreen');
+    }
+
+    function openCreateOfficeModal(type, targetFolderId) {
+        const titleMap = {
+            docx: 'Neues Word-Dokument',
+            xlsx: 'Neue Excel-Tabelle',
+            pptx: 'Neue PowerPoint-Präsentation',
+        };
+        const defaultNameMap = {
+            docx: 'Neues Dokument',
+            xlsx: 'Neue Tabelle',
+            pptx: 'Neue Präsentation',
+        };
+        const title = titleMap[type] || 'Neues Weboffice-Dokument';
+        const defaultName = defaultNameMap[type] || 'Neues Dokument';
+
+        openModal(title, `
+            <form id="create-office-form">
+                <div class="form-group" style="margin-bottom:1rem">
+                    <label style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.35rem">Dateiname</label>
+                    <div style="display:flex;align-items:center;gap:0.4rem">
+                        <input type="text" name="name" class="input" value="${defaultName}" placeholder="${defaultName}" required autofocus style="flex:1">
+                        <span class="muted small" style="font-weight:600">.${type}</span>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+                    <button type="button" class="btn btn-ghost" id="btn-cancel-create-office">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary">Erstellen & Bearbeiten</button>
+                </div>
+            </form>
+        `);
+
+        $('#btn-cancel-create-office')?.addEventListener('click', () => closeModal());
+        $('#create-office-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = e.target.name.value.trim();
+            try {
+                const res = await apiPost('create_office_document', {
+                    folder_id: targetFolderId,
+                    name,
+                    type,
+                });
+                closeModal();
+                toast(`„${res.file.name}“ erstellt.`);
+                loadCurrentView();
+                openOfficeEditorModal(res.file);
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+        });
+    }
+
     // File Preview Modal (Images, Video, Audio, PDF, Text, ZIP, Vault)
     async function openFileModal(file) {
         if (file.is_encrypted) {
             openVaultModal(file);
+            return;
+        }
+
+        if (isOfficeFile(file.name)) {
+            openOfficeEditorModal(file);
             return;
         }
 

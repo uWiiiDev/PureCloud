@@ -9,6 +9,7 @@ use Cloud\CryptoVault;
 use Cloud\Database;
 use Cloud\FileManager;
 use Cloud\FunctionalTestSuite;
+use Cloud\OnlyOffice;
 use Cloud\SelfTest;
 use Cloud\ShareManager;
 use Cloud\TwoFactor;
@@ -164,6 +165,46 @@ try {
         jsonResponse(['ok' => true]);
     }
 
+    // OnlyOffice integration endpoints (authenticated via HMAC-SHA256 JWT Action Token)
+    if ($action === 'office_download') {
+        $token = (string)($_GET['token'] ?? '');
+        $payload = OnlyOffice::verifyActionToken($token, 'office_download');
+        if (!$payload) {
+            http_response_code(403);
+            echo 'Ungültiger oder abgelaufener Token.';
+            exit;
+        }
+        $fileId = (int)$payload['file_id'];
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('SELECT * FROM files WHERE id = :id AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([':id' => $fileId]);
+        $file = $stmt->fetch();
+        if (!$file) {
+            http_response_code(404);
+            echo 'Datei nicht gefunden.';
+            exit;
+        }
+        $filePath = Database::FILES_DIR . '/' . basename($file['storage_name']);
+        if (!is_file($filePath)) {
+            http_response_code(404);
+            echo 'Physische Datei nicht gefunden.';
+            exit;
+        }
+        FileManager::streamPhysicalFile($filePath, $file['name'], $file['mime_type'], false);
+    }
+
+    if ($action === 'office_callback' && $method === 'POST') {
+        $token = (string)($_GET['token'] ?? '');
+        $payload = OnlyOffice::verifyActionToken($token, 'office_callback');
+        if (!$payload) {
+            jsonResponse(['error' => 1, 'message' => 'Invalid or expired callback token'], 403);
+        }
+        $fileId = (int)$payload['file_id'];
+        $actionUserId = (int)$payload['user_id'];
+        $res = OnlyOffice::handleCallback($input, $fileId, $actionUserId);
+        jsonResponse($res);
+    }
+
     // 2. Require authenticated user for all remaining endpoints
     $user = Auth::currentUser();
     if (!$user) {
@@ -181,6 +222,40 @@ try {
     }
 
     switch ($action) {
+        case 'office_config':
+            if (!OnlyOffice::isEnabled()) {
+                jsonResponse(['ok' => false, 'error' => 'Weboffice ist derzeit deaktiviert.'], 400);
+            }
+            $fileId = (int)($_GET['id'] ?? $input['id'] ?? 0);
+            if ($fileId <= 0) {
+                jsonResponse(['ok' => false, 'error' => 'Keine Datei-ID angegeben.'], 400);
+            }
+            $access = FileManager::resolveFileAccess($userId, $fileId);
+            if (!$access) {
+                jsonResponse(['ok' => false, 'error' => 'Zugriff verweigert.'], 403);
+            }
+            $file = $access['file'];
+            if ((int)$file['is_encrypted'] === 1) {
+                jsonResponse(['ok' => false, 'error' => 'Verschlüsselte Dateien müssen vor dem Bearbeiten im Tresor entschlüsselt werden.'], 400);
+            }
+            if (!OnlyOffice::isSupportedFile((string)$file['name'])) {
+                jsonResponse(['ok' => false, 'error' => 'Dieser Dateityp wird vom Weboffice nicht unterstützt.'], 400);
+            }
+            $canEdit = in_array($access['permission'], ['owner', 'write'], true);
+            $userName = (string)($user['display_name'] ?: $user['username']);
+            $cfg = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit);
+            jsonResponse(['ok' => true, 'data' => $cfg]);
+
+        case 'create_office_document':
+            if ($method !== 'POST') {
+                jsonResponse(['ok' => false, 'error' => 'Method not allowed.'], 405);
+            }
+            $folderId = isset($input['folder_id']) && $input['folder_id'] !== '' ? (int)$input['folder_id'] : null;
+            $name     = (string)($input['name'] ?? '');
+            $type     = (string)($input['type'] ?? 'docx');
+            $created  = OnlyOffice::createOfficeDocument($userId, $folderId, $name, $type);
+            jsonResponse(['ok' => true, 'file' => $created]);
+
         case 'current_user':
             jsonResponse([
                 'ok'   => true,

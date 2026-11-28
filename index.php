@@ -291,6 +291,9 @@ $bootData = [
                             <button type="button" class="dropdown-item" id="menu-upload-folder">📂 Ordner hochladen</button>
                             <div class="dropdown-divider"></div>
                             <button type="button" class="dropdown-item" id="btn-new-folder">📁 Neuer Ordner</button>
+                            <button type="button" class="dropdown-item" id="btn-new-office-docx">📘 Neues Word-Dokument</button>
+                            <button type="button" class="dropdown-item" id="btn-new-office-xlsx">📗 Neue Excel-Tabelle</button>
+                            <button type="button" class="dropdown-item" id="btn-new-office-pptx">📙 Neue Präsentation</button>
                             <button type="button" class="dropdown-item" id="btn-new-text">📝 Neue Textdatei</button>
                             <button type="button" class="dropdown-item" id="btn-new-from-template">📄 Aus Vorlage erstellen…</button>
                             <button type="button" class="dropdown-item" id="btn-new-voice-memo">🎙️ Sprachnotiz aufnehmen</button>
