@@ -178,8 +178,12 @@ class OnlyOffice
                 'callbackUrl' => $callbackUrl,
                 'lang'        => 'de',
                 'mode'        => $editable ? 'edit' : 'view',
+                'coEditing'   => [
+                    'mode'   => 'fast',
+                    'change' => true,
+                ],
                 'user'        => [
-                    'id'   => (string)$userId,
+                    'id'   => (string)$userId . '_' . substr(md5(session_id() . '_' . ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 6),
                     'name' => $userName,
                 ],
                 'customization' => [
