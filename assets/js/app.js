@@ -3923,22 +3923,7 @@
     }
 
     function openOfficeEditorModal(file) {
-        const officeUrl = `office.php?id=${file.id}`;
-        openModal(`📄 ${esc(file.name)}`, `
-            <div class="office-modal-header-tools">
-                <div class="office-tools-left">
-                    <span class="office-badge">Weboffice</span>
-                    <span class="muted small">${formatBytes(file.size_bytes)}</span>
-                </div>
-                <div class="office-tools-right">
-                    <a href="${officeUrl}" target="_blank" class="btn btn-ghost btn-sm" title="In separatem Browser-Tab im Vollbild öffnen">↗️ Vollbild-Tab</a>
-                    <a href="api.php?action=download&id=${file.id}" class="btn btn-ghost btn-sm" title="Datei herunterladen">⬇️ Herunterladen</a>
-                </div>
-            </div>
-            <div class="office-modal-frame-wrap">
-                <iframe id="office-modal-iframe" src="${officeUrl}" allowfullscreen></iframe>
-            </div>
-        `, 'fullscreen');
+        window.open(`office.php?id=${file.id}`, '_blank');
     }
 
     function openCreateOfficeModal(type, targetFolderId) {
@@ -3966,7 +3951,7 @@
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:0.5rem">
                     <button type="button" class="btn btn-ghost" id="btn-cancel-create-office">Abbrechen</button>
-                    <button type="submit" class="btn btn-primary">Erstellen & Bearbeiten</button>
+                    <button type="submit" class="btn btn-primary">Erstellen & im Vollbild öffnen</button>
                 </div>
             </form>
         `);
@@ -3984,7 +3969,7 @@
                 closeModal();
                 toast(`„${res.file.name}“ erstellt.`);
                 loadCurrentView();
-                openOfficeEditorModal(res.file);
+                window.open(`office.php?id=${res.file.id}`, '_blank');
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -7412,7 +7397,7 @@
         const isFolder = item.type === 'folder';
         const pubRows = (data.public_shares || []).map((ps) => {
             const shareUrl = `${state.baseUrl}/share.php?t=${ps.token}`;
-            const modeBadge = ps.mode === 'upload' ? '📤 Nur Upload (File-Drop)' : ps.mode === 'readwrite' ? '🔄 Lesen & Upload' : '⬇️ Download';
+            const modeBadge = ps.mode === 'upload' ? '📤 Nur Upload (File-Drop)' : ps.mode === 'readwrite' ? (ps.item_type === 'file' ? '✏️ Weboffice & Download' : '🔄 Lesen & Upload') : '⬇️ Download';
             return `
                 <div style="border:1px solid var(--border);border-radius:8px;padding:0.65rem;margin-bottom:0.5rem;background:var(--bg)">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem">
@@ -7472,15 +7457,19 @@
                 <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
                 <form id="create-pub-share-form">
                     <h4 style="margin:0 0 0.75rem">Neuen öffentlichen Link erstellen</h4>
-                    ${isFolder ? `
                     <div class="form-group">
-                        <label>Ordner-Modus</label>
+                        <label>${isFolder ? 'Ordner-Modus' : 'Berechtigung / Zugriffsmodus'}</label>
                         <select name="mode" class="input">
-                            <option value="download">⬇️ Nur Download (Gäste können Dateien ansehen & herunterladen)</option>
-                            <option value="upload">📤 Digitaler Briefkasten / File-Drop (Gäste können nur Dateien hochladen)</option>
-                            <option value="readwrite">🔄 Lesen & Hochladen (Gäste können herunterladen und hochladen)</option>
+                            ${isFolder ? `
+                                <option value="download">⬇️ Nur Download (Gäste können Dateien ansehen & herunterladen)</option>
+                                <option value="upload">📤 Digitaler Briefkasten / File-Drop (Gäste können nur Dateien hochladen)</option>
+                                <option value="readwrite">🔄 Lesen & Hochladen (Gäste können herunterladen und hochladen)</option>
+                            ` : `
+                                <option value="readwrite" selected>✏️ Im Weboffice bearbeiten (Lesen & Schreiben)</option>
+                                <option value="download">👁️ Nur ansehen & herunterladen (Schreibgeschützt)</option>
+                            `}
                         </select>
-                    </div>` : ''}
+                    </div>
                     <div class="form-row" style="margin-bottom:0.75rem">
                         <div style="flex:1">
                             <label class="small muted">Optionales Passwort</label>

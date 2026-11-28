@@ -274,9 +274,10 @@ class ShareManager
     ): array {
         self::assertOwnership($userId, $itemType, $itemId, true);
 
-        if ($itemType === 'file') {
+        if (!in_array($mode, ['download', 'upload', 'readwrite'], true)) {
             $mode = 'download';
-        } elseif (!in_array($mode, ['download', 'upload', 'readwrite'], true)) {
+        }
+        if ($itemType === 'file' && $mode === 'upload') {
             $mode = 'download';
         }
 
