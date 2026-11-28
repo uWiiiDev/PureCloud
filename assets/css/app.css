@@ -1901,6 +1901,51 @@ html[data-theme="light"] .alert-success {
     align-items: center;
     gap: 0.35rem;
     color: var(--text);
+    flex: 1;
+    min-width: 0;
+}
+.audio-dock-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.audio-dock-counter {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+.audio-dock-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    flex-shrink: 0;
+}
+.audio-dock-ctrl {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    cursor: pointer;
+    padding: 0.15rem 0.3rem;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+.audio-dock-ctrl:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--bg-secondary);
+}
+.audio-dock-ctrl:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
 }
 .audio-dock-close {
     background: transparent;

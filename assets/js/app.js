@@ -681,7 +681,7 @@
         }
     }
 
-    // Floating Audio Dock Player
+    // Floating Audio Dock Player with Automatic Folder Playlist
     function playDockAudio(file) {
         let dock = $('#audio-dock');
         if (!dock) {
@@ -690,23 +690,60 @@
             dock.className = 'audio-dock-player';
             document.body.appendChild(dock);
         }
+
+        const audioFiles = (state.files || []).filter((f) => f.category === 'audio' && !f.is_encrypted);
+        const currentIdx = audioFiles.findIndex((f) => f.id === file.id);
+        const hasPrev = currentIdx > 0;
+        const hasNext = currentIdx !== -1 && currentIdx < audioFiles.length - 1;
+        const countText = audioFiles.length > 1 && currentIdx !== -1 ? `${currentIdx + 1} / ${audioFiles.length}` : '';
+
         const streamUrl = `api.php?action=download&id=${file.id}&inline=1`;
         dock.innerHTML = `
             <div class="audio-dock-inner">
                 <div class="audio-dock-header">
                     <div class="audio-dock-title" title="${esc(file.name)}">
                         <span>🎵</span>
-                        <span>${esc(file.name)}</span>
+                        <span class="audio-dock-name">${esc(file.name)}</span>
+                        ${countText ? `<span class="audio-dock-counter" title="Titel ${countText}">${countText}</span>` : ''}
                     </div>
-                    <button type="button" class="audio-dock-close" id="btn-audio-dock-close" title="Schließen">✕</button>
+                    <div class="audio-dock-actions">
+                        ${audioFiles.length > 1 ? `
+                            <button type="button" class="audio-dock-ctrl" id="btn-audio-dock-prev" title="Vorheriger Titel (⏮)" ${hasPrev ? '' : 'disabled'}>⏮</button>
+                            <button type="button" class="audio-dock-ctrl" id="btn-audio-dock-next" title="Nächster Titel (⏭)" ${hasNext ? '' : 'disabled'}>⏭</button>
+                        ` : ''}
+                        <button type="button" class="audio-dock-close" id="btn-audio-dock-close" title="Schließen">✕</button>
+                    </div>
                 </div>
                 <audio id="audio-dock-element" controls autoplay src="${streamUrl}"></audio>
             </div>
         `;
         dock.classList.remove('hidden');
+
+        const audioEl = $('#audio-dock-element', dock);
+
+        // Auto-advance to next audio track in folder when current track finishes
+        audioEl?.addEventListener('ended', () => {
+            if (hasNext) {
+                playDockAudio(audioFiles[currentIdx + 1]);
+            }
+        });
+
+        // Skip to previous track
+        $('#btn-audio-dock-prev', dock)?.addEventListener('click', () => {
+            if (hasPrev) {
+                playDockAudio(audioFiles[currentIdx - 1]);
+            }
+        });
+
+        // Skip to next track
+        $('#btn-audio-dock-next', dock)?.addEventListener('click', () => {
+            if (hasNext) {
+                playDockAudio(audioFiles[currentIdx + 1]);
+            }
+        });
+
         $('#btn-audio-dock-close', dock)?.addEventListener('click', () => {
-            const a = $('#audio-dock-element', dock);
-            if (a) a.pause();
+            if (audioEl) audioEl.pause();
             dock.classList.add('hidden');
         });
     }

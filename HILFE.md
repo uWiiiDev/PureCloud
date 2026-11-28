@@ -63,6 +63,7 @@ Mit dem integrierten Weboffice (OnlyOffice) können Sie Office-Dokumente direkt 
 
 ### Integrierte Werkzeuge
 * **Bilder & Multimedia (Fotogalerie / Lightbox):** Schnelle Bildanzeige, Video-/Audio-Streaming und PDF-Vorschau. In der Bildansicht können Sie mit den Pfeiltasten (**`←`** / **`→`**), den Bildschirmpfeilen oder per Wischgeste auf dem Smartphone unterbrechungsfrei durch alle Fotos des Ordners blättern (`Bild X von Y`).
+* **🎵 Musik- & Audioplayer (Ordner-Playlist):** Starten Sie eine Audiodatei (`.mp3`, `.wav`, `.flac`, `.ogg`, `.m4a`), öffnet sich der dezente Miniplayer unten rechts. Er spielt automatisch alle weiteren Audiodateien des aktuellen Ordners nacheinander ab (`Titel X / Y`) und bietet Schaltflächen zum Vor- und Zurückspringen (`⏮` / `⏭`).
 * **🔔 Benachrichtigungen bei Uploads:** Sobald Gäste über einen Freigabelink Dateien in einen digitalen Briefkasten hochladen, informiert Sie das Glockensymbol in der oberen Leiste. Ein Klick führt direkt in den Zielordner.
 * **ZIP-Dateien:** Archive direkt im Browser öffnen, ansehen oder serverseitig entpacken.
 * **Farb-Tags & Notizen:** Weisen Sie Dateien 6 dezente Farbpunkte zu oder hinterlegen Sie Notizen, die auch über den Filter auffindbar sind.
