@@ -4,32 +4,80 @@ declare(strict_types=1);
 require_once __DIR__ . '/src/bootstrap.php';
 
 use Cloud\Auth;
+use Cloud\Database;
 use Cloud\FileManager;
 use Cloud\OnlyOffice;
+use Cloud\ShareManager;
 
 Auth::startSession();
 Auth::sendSecurityHeaders();
 
-$user = Auth::currentUser();
-if (!$user) {
-    header('Location: index.php');
-    exit;
+$shareToken = trim((string)($_GET['share_token'] ?? ''));
+$file = null;
+$canEdit = false;
+$userId = 0;
+$userName = '';
+
+if ($shareToken !== '') {
+    $resolved = ShareManager::resolvePublicToken($shareToken);
+    if (!$resolved) {
+        http_response_code(404);
+        die('Freigabe-Link ungültig oder abgelaufen.');
+    }
+    $share = $resolved['share'];
+    $rootItem = $resolved['item'];
+    $sessionKey = 'pub_share_ok_' . $share['token'];
+    if ($share['password_hash'] !== null && empty($_SESSION[$sessionKey])) {
+        header('Location: share.php?t=' . urlencode($shareToken));
+        exit;
+    }
+
+    $fileIdParam = isset($_GET['file_id']) ? (int)$_GET['file_id'] : 0;
+    if ($share['item_type'] === 'file') {
+        $file = $rootItem;
+    } elseif ($share['item_type'] === 'folder' && $fileIdParam > 0) {
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('SELECT * FROM files WHERE id = :id AND owner_id = :uid AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([':id' => $fileIdParam, ':uid' => (int)$share['owner_id']]);
+        $file = $stmt->fetch();
+    }
+
+    if (!$file) {
+        http_response_code(404);
+        die('Datei nicht gefunden.');
+    }
+
+    $canEdit = ($share['mode'] === 'readwrite');
+    $userId = 999000 + (int)$share['id'];
+    if (isset($_GET['guest_name']) && trim((string)$_GET['guest_name']) !== '') {
+        $_SESSION['guest_name_' . $share['id']] = trim((string)$_GET['guest_name']);
+    }
+    $userName = $_SESSION['guest_name_' . $share['id']] ?? ('Gast ' . substr(session_id(), 0, 4));
+} else {
+    $user = Auth::currentUser();
+    if (!$user) {
+        header('Location: index.php');
+        exit;
+    }
+
+    $userId = (int)$user['id'];
+    $fileId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    if ($fileId <= 0) {
+        http_response_code(400);
+        die('Ungültige Datei-ID.');
+    }
+
+    $access = FileManager::resolveFileAccess($userId, $fileId);
+    if (!$access) {
+        http_response_code(403);
+        die('Zugriff verweigert.');
+    }
+
+    $file = $access['file'];
+    $canEdit = in_array($access['permission'], ['owner', 'write'], true);
+    $userName = (string)($user['display_name'] ?: $user['username']);
 }
 
-$userId = (int)$user['id'];
-$fileId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-if ($fileId <= 0) {
-    http_response_code(400);
-    die('Ungültige Datei-ID.');
-}
-
-$access = FileManager::resolveFileAccess($userId, $fileId);
-if (!$access) {
-    http_response_code(403);
-    die('Zugriff verweigert.');
-}
-
-$file = $access['file'];
 if ((int)$file['is_encrypted'] === 1) {
     http_response_code(400);
     die('Verschlüsselte Dateien müssen vor dem Bearbeiten entschlüsselt werden.');
@@ -40,8 +88,6 @@ if (!OnlyOffice::isSupportedFile((string)$file['name'])) {
     die('Dieser Dateityp wird vom Weboffice nicht unterstützt.');
 }
 
-$canEdit = in_array($access['permission'], ['owner', 'write'], true);
-$userName = (string)($user['display_name'] ?: $user['username']);
 $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit);
 ?>
 <!DOCTYPE html>

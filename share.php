@@ -7,6 +7,7 @@ use Cloud\Auth;
 use Cloud\CryptoVault;
 use Cloud\Database;
 use Cloud\FileManager;
+use Cloud\OnlyOffice;
 use Cloud\ShareManager;
 
 Auth::startSession();
@@ -304,9 +305,16 @@ function formatBytesShare(int $bytes): string
                         </div>
                     </form>
                 <?php else: ?>
-                    <a class="btn btn-primary btn-lg" href="share.php?t=<?= urlencode($token) ?>&dl=1">
-                        ⬇️ Datei herunterladen
-                    </a>
+                    <div style="display:flex;gap:0.75rem;align-items:center;justify-content:center;flex-wrap:wrap">
+                        <?php if (OnlyOffice::isEnabled() && OnlyOffice::isSupportedFile($rootItem['name'])): ?>
+                            <a class="btn btn-primary btn-lg" href="office.php?share_token=<?= urlencode($token) ?>" target="_blank">
+                                📝 Im Weboffice <?= $mode === 'readwrite' ? 'bearbeiten' : 'ansehen' ?>
+                            </a>
+                        <?php endif; ?>
+                        <a class="btn <?= (OnlyOffice::isEnabled() && OnlyOffice::isSupportedFile($rootItem['name'])) ? 'btn-ghost btn-lg' : 'btn-primary btn-lg' ?>" href="share.php?t=<?= urlencode($token) ?>&dl=1">
+                            ⬇️ Datei herunterladen
+                        </a>
+                    </div>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -383,6 +391,11 @@ function formatBytesShare(int $bytes): string
                                     <td class="muted"><?= formatBytesShare((int)$fl['size_bytes']) ?></td>
                                     <td class="muted"><?= htmlspecialchars($fl['updated_at']) ?></td>
                                     <td style="text-align:right">
+                                        <?php if (OnlyOffice::isEnabled() && (int)$fl['is_encrypted'] !== 1 && OnlyOffice::isSupportedFile($fl['name'])): ?>
+                                            <a class="btn btn-sm btn-ghost" href="office.php?share_token=<?= urlencode($token) ?>&file_id=<?= (int)$fl['id'] ?>" target="_blank" style="margin-right:0.35rem">
+                                                📝 <?= $mode === 'readwrite' ? 'Bearbeiten' : 'Ansehen' ?>
+                                            </a>
+                                        <?php endif; ?>
                                         <a class="btn btn-sm btn-primary" href="share.php?t=<?= urlencode($token) ?>&sub=<?= $activeFolderId ?>&dl_file=<?= (int)$fl['id'] ?>">⬇️ Download</a>
                                     </td>
                                 </tr>
