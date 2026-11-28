@@ -856,6 +856,78 @@
         }
     });
 
+    function handleLoginSuccess(res) {
+        state.user = res.user;
+        state.csrfToken = res.csrf_token;
+        $('#login-form')?.reset();
+        enterAppShell();
+
+        if (res.failed_login_warning) {
+            const w = res.failed_login_warning;
+            const timeText = w.last_at ? ` (letzter Versuch: ${w.last_at} UTC)` : '';
+            toast(`⚠️ Sicherheitshinweis: Vor dieser Anmeldung gab es ${w.count} Fehlversuch(e)${timeText}.`, 'warning', 9000);
+        }
+
+        if (res.password_expired) {
+            setTimeout(() => {
+                openExpiredPasswordModal();
+            }, 500);
+        } else if (res.setup_2fa_required) {
+            setTimeout(() => {
+                openProfileModal('tab-2fa');
+                toast('🛡️ Sicherheitsrichtlinie: 2FA ist für alle Benutzer verpflichtend. Bitte richten Sie jetzt einen zweiten Faktor ein.', 'warning', 10000);
+            }, 500);
+        }
+    }
+
+    function openExpiredPasswordModal() {
+        openModal('🔒 Passwort abgelaufen', `
+            <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;background:var(--bg);margin-bottom:1rem">
+                <h4 style="margin:0 0 0.4rem;color:#f59e0b">⚠️ Passwort-Gültigkeit abgelaufen</h4>
+                <p class="small muted" style="margin:0">Gemäß den Sicherheitsrichtlinien muss Ihr Passwort regelmäßig erneuert werden. Bitte vergeben Sie ein neues Passwort.</p>
+            </div>
+            <form id="expired-pw-form">
+                <div class="form-group">
+                    <label class="small muted">Aktuelles Passwort</label>
+                    <input type="password" name="current_password" class="input" required placeholder="Bisheriges Passwort">
+                </div>
+                <div class="form-group">
+                    <label class="small muted">Neues Passwort</label>
+                    <input type="password" name="new_password" class="input" required minlength="6" placeholder="Neues sicheres Passwort">
+                </div>
+                <div class="form-group">
+                    <label class="small muted">Neues Passwort bestätigen</label>
+                    <input type="password" name="confirm_password" class="input" required minlength="6" placeholder="Wiederholen">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Neues Passwort aktivieren</button>
+            </form>
+        `);
+
+        $('#expired-pw-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const cur = fd.get('current_password');
+            const np = fd.get('new_password');
+            const conf = fd.get('confirm_password');
+            if (np !== conf) {
+                toast('Die neuen Passwörter stimmen nicht überein.', 'error');
+                return;
+            }
+            try {
+                await apiPost('change_password', {
+                    current_password: cur,
+                    new_password: np,
+                    display_name: state.user.display_name,
+                    email: state.user.email || '',
+                });
+                closeModal();
+                toast('Ihr Passwort wurde erfolgreich aktualisiert.');
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+        });
+    }
+
     // Login Form
     $('#login-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -868,10 +940,7 @@
                 showTwoFactorCard(res);
                 return;
             }
-            state.user = res.user;
-            state.csrfToken = res.csrf_token;
-            e.target.reset();
-            enterAppShell();
+            handleLoginSuccess(res);
         } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove('hidden');
@@ -886,10 +955,7 @@
         try {
             const code = $('#twofactor-code-input').value.trim();
             const res = await apiPost('verify_2fa', { method: active2faMethod, code });
-            state.user = res.user;
-            state.csrfToken = res.csrf_token;
-            $('#login-form')?.reset();
-            enterAppShell();
+            handleLoginSuccess(res);
         } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove('hidden');
@@ -943,10 +1009,7 @@
             remember: !!$('#login-remember-chk')?.checked,
         });
 
-        state.user = res.user;
-        state.csrfToken = res.csrf_token;
-        $('#login-form')?.reset();
-        enterAppShell();
+        handleLoginSuccess(res);
         toast('Per Biometrie / Passkey angemeldet!');
     }
 
@@ -9043,6 +9106,53 @@
                             <input type="number" name="trash_auto_purge_days" class="input" value="${esc(settings.trash_auto_purge_days ?? '30')}" min="0">
                             <div class="small muted" style="margin-top:0.25rem">Dateien im Papierkorb, die älter als diese Anzahl an Tagen sind, werden automatisch endgültig gelöscht.</div>
                         </div>
+
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:0.9rem;margin-bottom:1rem;background:var(--bg)">
+                            <h4 style="margin:0 0 0.5rem;display:flex;align-items:center;gap:0.4rem">
+                                <span>🛡️</span><span>Passwort- & Sicherheitsrichtlinien</span>
+                            </h4>
+                            <div class="form-row" style="margin-bottom:0.75rem">
+                                <div style="flex:1">
+                                    <label class="small muted">Mindestlänge des Passworts</label>
+                                    <select name="password_min_length" class="input">
+                                        <option value="6" ${settings.password_min_length === '6' ? 'selected' : ''}>Mindestens 6 Zeichen</option>
+                                        <option value="8" ${(settings.password_min_length || '8') === '8' ? 'selected' : ''}>Mindestens 8 Zeichen (Empfohlen)</option>
+                                        <option value="10" ${settings.password_min_length === '10' ? 'selected' : ''}>Mindestens 10 Zeichen</option>
+                                        <option value="12" ${settings.password_min_length === '12' ? 'selected' : ''}>Mindestens 12 Zeichen (Sehr sicher)</option>
+                                        <option value="16" ${settings.password_min_length === '16' ? 'selected' : ''}>Mindestens 16 Zeichen</option>
+                                    </select>
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Passwort-Gültigkeit (Ablauf)</label>
+                                    <select name="password_max_age_days" class="input">
+                                        <option value="0" ${(settings.password_max_age_days || '0') === '0' ? 'selected' : ''}>Läuft nie ab</option>
+                                        <option value="60" ${settings.password_max_age_days === '60' ? 'selected' : ''}>Alle 60 Tage erneuern</option>
+                                        <option value="90" ${settings.password_max_age_days === '90' ? 'selected' : ''}>Alle 90 Tage erneuern</option>
+                                        <option value="180" ${settings.password_max_age_days === '180' ? 'selected' : ''}>Alle 180 Tage erneuern</option>
+                                        <option value="365" ${settings.password_max_age_days === '365' ? 'selected' : ''}>Jährlich erneuern (365 Tage)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:0.45rem">
+                                <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.88rem">
+                                    <input type="checkbox" name="password_require_mixed" value="1" ${(settings.password_require_mixed ?? '0') === '1' ? 'checked' : ''}>
+                                    <span>Groß- und Kleinbuchstaben vorschreiben (A-Z und a-z)</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.88rem">
+                                    <input type="checkbox" name="password_require_numbers" value="1" ${(settings.password_require_numbers ?? '0') === '1' ? 'checked' : ''}>
+                                    <span>Mindestens eine Ziffer vorschreiben (0-9)</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.88rem">
+                                    <input type="checkbox" name="password_require_special" value="1" ${(settings.password_require_special ?? '0') === '1' ? 'checked' : ''}>
+                                    <span>Mindestens ein Sonderzeichen vorschreiben (z. B. !?@#$%)</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.88rem;margin-top:0.25rem;padding-top:0.45rem;border-top:1px solid var(--border)">
+                                    <input type="checkbox" name="enforce_2fa" value="1" ${(settings.enforce_2fa ?? '0') === '1' ? 'checked' : ''}>
+                                    <span><strong>2FA-Pflicht:</strong> Zwei-Faktor-Authentifizierung für alle Benutzer verpflichtend vorschreiben</span>
+                                </label>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
                     </form>
 
@@ -9742,6 +9852,12 @@
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
+                        password_min_length: fd.get('password_min_length') || '8',
+                        password_max_age_days: Number(fd.get('password_max_age_days') || 0),
+                        password_require_mixed: fd.get('password_require_mixed') === '1',
+                        password_require_numbers: fd.get('password_require_numbers') === '1',
+                        password_require_special: fd.get('password_require_special') === '1',
+                        enforce_2fa: fd.get('enforce_2fa') === '1',
                     });
                     state.onlyofficeEnabled = (fd.get('onlyoffice_enabled') === '1');
                     state.appName = sRes.settings.app_name;

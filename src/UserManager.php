@@ -16,8 +16,8 @@ class UserManager
 
         $username    = self::validateUsername($username);
         $displayName = trim($displayName) !== '' ? trim($displayName) : $username;
-        if (strlen($password) < 6) {
-            throw new RuntimeException('Das Passwort muss mindestens 6 Zeichen lang sein.');
+        if ($err = Auth::validatePasswordPolicy($password)) {
+            throw new RuntimeException($err);
         }
 
         $pdo = Database::get();
@@ -26,8 +26,8 @@ class UserManager
         }
 
         $stmt = $pdo->prepare("
-            INSERT INTO users (username, display_name, password_hash, role, quota_bytes, is_active, created_at)
-            VALUES (:u, :dn, :pw, 'admin', 0, 1, datetime('now'))
+            INSERT INTO users (username, display_name, password_hash, role, quota_bytes, is_active, created_at, password_changed_at)
+            VALUES (:u, :dn, :pw, 'admin', 0, 1, datetime('now'), datetime('now'))
         ");
         $stmt->execute([
             ':u'  => $username,
@@ -93,8 +93,8 @@ class UserManager
     {
         $username    = self::validateUsername($username);
         $displayName = trim($displayName) !== '' ? trim($displayName) : $username;
-        if (strlen($password) < 6) {
-            throw new RuntimeException('Das Passwort muss mindestens 6 Zeichen lang sein.');
+        if ($err = Auth::validatePasswordPolicy($password)) {
+            throw new RuntimeException($err);
         }
         $role = ($role === 'admin') ? 'admin' : 'user';
         $quotaBytes = $quotaMb > 0 ? ($quotaMb * 1048576) : 0;
@@ -107,8 +107,8 @@ class UserManager
         }
 
         $stmt = $pdo->prepare("
-            INSERT INTO users (username, display_name, password_hash, role, quota_bytes, is_active, created_at)
-            VALUES (:u, :dn, :pw, :role, :quota, 1, datetime('now'))
+            INSERT INTO users (username, display_name, password_hash, role, quota_bytes, is_active, created_at, password_changed_at)
+            VALUES (:u, :dn, :pw, :role, :quota, 1, datetime('now'), datetime('now'))
         ");
         $stmt->execute([
             ':u'     => $username,
@@ -155,10 +155,10 @@ class UserManager
         ]);
 
         if ($newPassword !== null && trim($newPassword) !== '') {
-            if (strlen($newPassword) < 6) {
-                throw new RuntimeException('Das neue Passwort muss mindestens 6 Zeichen lang sein.');
+            if ($err = Auth::validatePasswordPolicy($newPassword)) {
+                throw new RuntimeException($err);
             }
-            $pwStmt = $pdo->prepare('UPDATE users SET password_hash = :pw WHERE id = :id');
+            $pwStmt = $pdo->prepare("UPDATE users SET password_hash = :pw, password_changed_at = datetime('now') WHERE id = :id");
             $pwStmt->execute([
                 ':pw' => password_hash($newPassword, PASSWORD_DEFAULT),
                 ':id' => $targetId,
@@ -205,11 +205,11 @@ class UserManager
             if (!$hash || !password_verify($currentPassword, (string)$hash)) {
                 throw new RuntimeException('Das aktuelle Passwort ist nicht korrekt.');
             }
-            if (strlen($newPassword) < 6) {
-                throw new RuntimeException('Das neue Passwort muss mindestens 6 Zeichen lang sein.');
+            if ($err = Auth::validatePasswordPolicy($newPassword)) {
+                throw new RuntimeException($err);
             }
 
-            $upd = $pdo->prepare('UPDATE users SET password_hash = :pw WHERE id = :id');
+            $upd = $pdo->prepare("UPDATE users SET password_hash = :pw, password_changed_at = datetime('now') WHERE id = :id");
             $upd->execute([
                 ':pw' => password_hash($newPassword, PASSWORD_DEFAULT),
                 ':id' => $userId,

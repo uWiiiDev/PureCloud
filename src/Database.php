@@ -287,6 +287,9 @@ class Database
             'email_code_hash'      => "TEXT NULL",
             'email_code_expires'   => "INTEGER NOT NULL DEFAULT 0",
             'webdav_token_hash'    => "TEXT NULL",
+            'failed_login_count'   => "INTEGER NOT NULL DEFAULT 0",
+            'last_failed_login_at' => "TEXT NULL",
+            'password_changed_at'  => "TEXT NULL",
         ];
         foreach ($addCols as $cName => $cDef) {
             if (!isset($existingCols[$cName])) {
@@ -360,8 +363,14 @@ class Database
             'onlyoffice_enabled'    => '1',
             'onlyoffice_url'        => 'https://office.runready.cloud',
             'onlyoffice_jwt_secret' => 'de11c2b19303b1974dc21fec5daa6a73ad737015b8934d50d8949d818ed5fd30',
-            'trash_retention_days'  => '30',
-            'default_quota_mb'      => '5120',
+            'trash_retention_days'     => '30',
+            'default_quota_mb'         => '5120',
+            'password_min_length'      => '8',
+            'password_require_mixed'   => '0',
+            'password_require_numbers' => '0',
+            'password_require_special' => '0',
+            'enforce_2fa'              => '0',
+            'password_max_age_days'    => '0',
         ];
         foreach ($rows as $r) {
             $out[$r['key']] = $r['value'];

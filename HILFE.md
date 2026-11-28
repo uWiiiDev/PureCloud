@@ -115,6 +115,16 @@ Schützen Sie Ihr Benutzerkonto unter **`👤 Profil`** (Klick auf Ihren Namen u
 3. **✉️ E-Mail-Sicherheitscode:**
    * Vor dem Login wird ein 6-stelliger Einmalcode per E-Mail gesendet.
 
+### 🚫 Schutz vor Brute-Force & Fehlversuchen
+* **Automatische 10-Minuten-Sperre:** Nach **3 fehlgeschlagenen Anmeldeversuchen** wird der Zugang für 10 Minuten blockiert (sowohl für die IP als auch für das Benutzerkonto).
+* **Sicherheitshinweis bei Login:** Sobald Sie sich erfolgreich anmelden, zeigt PureCloud einen auffälligen Hinweis, falls es vor Ihrem Login Fehlversuche gab (inkl. Zeitstempel).
+
+### 📋 Passwort- & Sicherheitsrichtlinien (vom Administrator konfigurierbar)
+Der Administrator kann in den Systemeinstellungen flexible Vorgaben festlegen:
+* **Komplexitätsregeln:** Mindestlänge (bis 16 Zeichen) sowie Pflicht für Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen.
+* **2FA-Pflicht:** Erzwingt die Einrichtung eines zweiten Faktors für ausnahmslos alle Cloud-Benutzer.
+* **Passwort-Ablauf:** Vorgabe zur regelmäßigen Erneuerung des Kennworts (z. B. alle 90 oder 180 Tage). Nach Ablauf fordert PureCloud direkt zur Vergabe eines neuen Passworts auf.
+
 ---
 
 ## 6. 📡 Netzlaufwerk (WebDAV) auf PC & Smartphone einbinden

@@ -48,25 +48,27 @@ class Auth
     }
 
     /**
-     * Checks if a rate-limit key (e.g. "login:1.2.3.4") is currently locked out.
+     * Checks if a rate-limit key (e.g. "login_ip:1.2.3.4" or "login_user:alice") is currently locked out.
      * Throws RuntimeException if locked.
      */
-    public static function assertNotRateLimited(string $scope): void
+    public static function assertNotRateLimited(string $scope, ?string $identifier = null): void
     {
-        $key = $scope . ':' . self::clientIp();
+        $id = $identifier !== null ? $identifier : self::clientIp();
+        $key = $scope . ':' . $id;
         $pdo = Database::get();
         $stmt = $pdo->prepare('SELECT locked_until FROM rate_limits WHERE rate_key = :k LIMIT 1');
         $stmt->execute([':k' => $key]);
         $lockedUntil = (int)$stmt->fetchColumn();
         if ($lockedUntil > time()) {
             $waitMin = max(1, (int)ceil(($lockedUntil - time()) / 60));
-            throw new RuntimeException("Zu viele Fehlversuche. Bitte warten Sie ca. {$waitMin} Minute(n).");
+            throw new RuntimeException("Zu viele Fehlversuche (3x falsch). Ihr Zugang ist für {$waitMin} Minute(n) gesperrt.");
         }
     }
 
-    public static function recordFailedAttempt(string $scope, int $maxAttempts = 8, int $windowSec = 900, int $lockSec = 900): void
+    public static function recordFailedAttempt(string $scope, ?string $identifier = null, int $maxAttempts = 3, int $windowSec = 600, int $lockSec = 600): void
     {
-        $key = $scope . ':' . self::clientIp();
+        $id = $identifier !== null ? $identifier : self::clientIp();
+        $key = $scope . ':' . $id;
         $now = time();
         $pdo = Database::get();
 
@@ -106,9 +108,10 @@ class Auth
         ]);
     }
 
-    public static function clearRateLimit(string $scope): void
+    public static function clearRateLimit(string $scope, ?string $identifier = null): void
     {
-        $key = $scope . ':' . self::clientIp();
+        $id = $identifier !== null ? $identifier : self::clientIp();
+        $key = $scope . ':' . $id;
         Database::get()->prepare('DELETE FROM rate_limits WHERE rate_key = :k')->execute([':k' => $key]);
     }
 
@@ -249,6 +252,81 @@ class Auth
         return $user;
     }
 
+    public static function validatePasswordPolicy(string $password): ?string
+    {
+        $minLen = (int)Database::getSetting('password_min_length', '8');
+        if (strlen($password) < $minLen) {
+            return "Das Passwort muss mindestens {$minLen} Zeichen lang sein.";
+        }
+        if ((int)Database::getSetting('password_require_mixed', '0') === 1) {
+            if (!preg_match('/[a-z]/', $password) || !preg_match('/[A-Z]/', $password)) {
+                return 'Das Passwort muss sowohl Groß- als auch Kleinbuchstaben enthalten.';
+            }
+        }
+        if ((int)Database::getSetting('password_require_numbers', '0') === 1) {
+            if (!preg_match('/[0-9]/', $password)) {
+                return 'Das Passwort muss mindestens eine Ziffer (0-9) enthalten.';
+            }
+        }
+        if ((int)Database::getSetting('password_require_special', '0') === 1) {
+            if (!preg_match('/[^a-zA-Z0-9]/', $password)) {
+                return 'Das Passwort muss mindestens ein Sonderzeichen (z. B. !?@#$%^&*) enthalten.';
+            }
+        }
+        return null;
+    }
+
+    public static function checkLoginSecurityFlags(int $userId): array
+    {
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('
+            SELECT id, username, failed_login_count, last_failed_login_at, password_changed_at, created_at,
+                   totp_enabled, email_2fa_enabled, passkey_2fa_enabled
+            FROM users WHERE id = :id LIMIT 1
+        ');
+        $stmt->execute([':id' => $userId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return [];
+        }
+
+        $failedCount = (int)($row['failed_login_count'] ?? 0);
+        $lastFailedAt = $row['last_failed_login_at'] ?? null;
+        $failedWarning = null;
+        if ($failedCount > 0) {
+            $failedWarning = [
+                'count'   => $failedCount,
+                'last_at' => $lastFailedAt,
+            ];
+            // Reset counter now that user has logged in
+            $pdo->prepare('UPDATE users SET failed_login_count = 0 WHERE id = :id')->execute([':id' => $userId]);
+        }
+
+        // Check password expiration
+        $maxAge = (int)Database::getSetting('password_max_age_days', '0');
+        $passwordExpired = false;
+        if ($maxAge > 0) {
+            $refDate = $row['password_changed_at'] ?: $row['created_at'];
+            if ($refDate) {
+                $days = (time() - strtotime($refDate)) / 86400;
+                if ($days >= $maxAge) {
+                    $passwordExpired = true;
+                }
+            }
+        }
+
+        // Check mandatory 2FA
+        $enforce2fa = (int)Database::getSetting('enforce_2fa', '0') === 1;
+        $has2fa = ((int)$row['totp_enabled'] === 1 || (int)$row['email_2fa_enabled'] === 1 || (int)$row['passkey_2fa_enabled'] === 1);
+        $setup2faRequired = ($enforce2fa && !$has2fa);
+
+        return [
+            'failed_login_warning' => $failedWarning,
+            'password_expired'     => $passwordExpired,
+            'setup_2fa_required'   => $setup2faRequired,
+        ];
+    }
+
     public static function completeLoginForUserId(int $userId, ?bool $remember = null): array
     {
         self::startSession();
@@ -259,7 +337,7 @@ class Auth
             @session_regenerate_id(true);
         }
         unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_attempts'], $_SESSION['pending_2fa_remember']);
-        self::clearRateLimit('login');
+        self::clearRateLimit('login_ip');
         self::clearRateLimit('2fa');
         $_SESSION['user_id'] = $userId;
         if ($remember) {
@@ -270,7 +348,11 @@ class Auth
 
     public static function login(string $username, string $password, bool $remember = false): ?array
     {
-        self::assertNotRateLimited('login');
+        $uClean = strtolower(trim($username));
+        self::assertNotRateLimited('login_ip');
+        if ($uClean !== '') {
+            self::assertNotRateLimited('login_user', $uClean);
+        }
 
         $pdo = Database::get();
         $stmt = $pdo->prepare('
@@ -282,8 +364,20 @@ class Auth
         $stmt->execute([':u' => trim($username)]);
         $user = $stmt->fetch();
         if (!$user || !password_verify($password, $user['password_hash'])) {
-            self::recordFailedAttempt('login', 8, 900, 900);
+            self::recordFailedAttempt('login_ip', null, 3, 600, 600);
+            if ($uClean !== '') {
+                self::recordFailedAttempt('login_user', $uClean, 3, 600, 600);
+                if ($user) {
+                    $pdo->prepare("UPDATE users SET failed_login_count = failed_login_count + 1, last_failed_login_at = datetime('now') WHERE id = :id")
+                        ->execute([':id' => (int)$user['id']]);
+                }
+            }
             return null;
+        }
+
+        self::clearRateLimit('login_ip');
+        if ($uClean !== '') {
+            self::clearRateLimit('login_user', $uClean);
         }
 
         $uid          = (int)$user['id'];
@@ -325,9 +419,13 @@ class Auth
             ];
         }
 
+        $secFlags = self::checkLoginSecurityFlags($uid);
         return [
-            'two_factor_required' => false,
-            'user'                => self::completeLoginForUserId($uid, $remember),
+            'two_factor_required'  => false,
+            'user'                 => self::completeLoginForUserId($uid, $remember),
+            'failed_login_warning' => $secFlags['failed_login_warning'] ?? null,
+            'password_expired'     => $secFlags['password_expired'] ?? false,
+            'setup_2fa_required'   => $secFlags['setup_2fa_required'] ?? false,
         ];
     }
 

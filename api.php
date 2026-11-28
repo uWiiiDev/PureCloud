@@ -81,10 +81,13 @@ try {
             jsonResponse(['ok' => true] + $loginRes);
         }
         jsonResponse([
-            'ok'                  => true,
-            'two_factor_required' => false,
-            'user'                => $loginRes['user'],
-            'csrf_token'          => Auth::csrfToken(),
+            'ok'                   => true,
+            'two_factor_required'  => false,
+            'user'                 => $loginRes['user'],
+            'csrf_token'           => Auth::csrfToken(),
+            'failed_login_warning' => $loginRes['failed_login_warning'] ?? null,
+            'password_expired'     => $loginRes['password_expired'] ?? false,
+            'setup_2fa_required'   => $loginRes['setup_2fa_required'] ?? false,
         ]);
     }
 
@@ -98,7 +101,7 @@ try {
         $_SESSION['pending_2fa_attempts'] = $attempts;
         if ($attempts > 5) {
             unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_attempts']);
-            Auth::recordFailedAttempt('2fa', 6, 900, 900);
+            Auth::recordFailedAttempt('2fa', null, 5, 600, 600);
             jsonResponse(['ok' => false, 'error' => 'Zu viele ungültige 2FA-Versuche. Bitte melden Sie sich erneut an.'], 429);
         }
 
@@ -114,21 +117,25 @@ try {
 
         if ($mType === 'email') {
             if (!TwoFactor::verifyEmailCode($pendingUid, $code)) {
-                Auth::recordFailedAttempt('2fa', 6, 900, 900);
+                Auth::recordFailedAttempt('2fa', null, 5, 600, 600);
                 jsonResponse(['ok' => false, 'error' => 'Ungültiger oder abgelaufener E-Mail-Sicherheitscode.'], 401);
             }
         } else {
             if (!TwoFactor::verifyTotpCode((string)$uRow['totp_secret'], $code)) {
-                Auth::recordFailedAttempt('2fa', 6, 900, 900);
+                Auth::recordFailedAttempt('2fa', null, 5, 600, 600);
                 jsonResponse(['ok' => false, 'error' => 'Ungültiger 6-stelliger Authenticator-Code.'], 401);
             }
         }
 
         $loggedInUser = Auth::completeLoginForUserId($pendingUid);
+        $secFlags = Auth::checkLoginSecurityFlags($pendingUid);
         jsonResponse([
-            'ok'         => true,
-            'user'       => $loggedInUser,
-            'csrf_token' => Auth::csrfToken(),
+            'ok'                   => true,
+            'user'                 => $loggedInUser,
+            'csrf_token'           => Auth::csrfToken(),
+            'failed_login_warning' => $secFlags['failed_login_warning'] ?? null,
+            'password_expired'     => $secFlags['password_expired'] ?? false,
+            'setup_2fa_required'   => $secFlags['setup_2fa_required'] ?? false,
         ]);
     }
 
@@ -153,10 +160,14 @@ try {
     if ($action === 'passkey_login_verify' && $method === 'POST') {
         $pendingUid   = !empty($_SESSION['pending_2fa_user_id']) ? (int)$_SESSION['pending_2fa_user_id'] : null;
         $loggedInUser = TwoFactor::verifyPasskeyLogin($input, $pendingUid);
+        $secFlags     = Auth::checkLoginSecurityFlags((int)$loggedInUser['id']);
         jsonResponse([
-            'ok'         => true,
-            'user'       => $loggedInUser,
-            'csrf_token' => Auth::csrfToken(),
+            'ok'                   => true,
+            'user'                 => $loggedInUser,
+            'csrf_token'           => Auth::csrfToken(),
+            'failed_login_warning' => $secFlags['failed_login_warning'] ?? null,
+            'password_expired'     => $secFlags['password_expired'] ?? false,
+            'setup_2fa_required'   => $secFlags['setup_2fa_required'] ?? false,
         ]);
     }
 
@@ -931,6 +942,24 @@ try {
             }
             if (isset($input['trash_auto_purge_days'])) {
                 Database::setSetting('trash_auto_purge_days', (string)max(0, (int)$input['trash_auto_purge_days']));
+            }
+            if (isset($input['password_min_length'])) {
+                Database::setSetting('password_min_length', (string)max(6, min(32, (int)$input['password_min_length'])));
+            }
+            if (isset($input['password_max_age_days'])) {
+                Database::setSetting('password_max_age_days', (string)max(0, (int)$input['password_max_age_days']));
+            }
+            if (isset($input['password_require_mixed'])) {
+                Database::setSetting('password_require_mixed', !empty($input['password_require_mixed']) ? '1' : '0');
+            }
+            if (isset($input['password_require_numbers'])) {
+                Database::setSetting('password_require_numbers', !empty($input['password_require_numbers']) ? '1' : '0');
+            }
+            if (isset($input['password_require_special'])) {
+                Database::setSetting('password_require_special', !empty($input['password_require_special']) ? '1' : '0');
+            }
+            if (isset($input['enforce_2fa'])) {
+                Database::setSetting('enforce_2fa', !empty($input['enforce_2fa']) ? '1' : '0');
             }
             jsonResponse(['ok' => true, 'settings' => Database::getSettings()]);
 
