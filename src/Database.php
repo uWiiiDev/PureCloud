@@ -357,6 +357,7 @@ class Database
         $out = [
             'app_name'             => 'PureCloud',
             'enable_webdav'        => '1',
+            'onlyoffice_enabled'   => '1',
             'trash_retention_days' => '30',
             'default_quota_mb'     => '5120',
         ];

@@ -1202,6 +1202,9 @@
 
             const [res, rightRes] = await Promise.all([apiGet(params), rightPromise]);
             const data = res.data;
+            if (res.settings) {
+                state.onlyofficeEnabled = Boolean(res.settings.onlyoffice_enabled);
+            }
             state.permission = data.permission || 'owner';
             state.isGroupTree = Boolean(data.is_group_tree);
             state.breadcrumbs = data.breadcrumbs || [];
@@ -3918,6 +3921,7 @@
 
     function isOfficeFile(fileName) {
         if (!fileName) return false;
+        if (state.onlyofficeEnabled === false) return false;
         const ext = fileName.split('.').pop().toLowerCase();
         return ['docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odt', 'ods', 'odp', 'rtf'].includes(ext);
     }
@@ -8853,9 +8857,15 @@
                             <input type="text" name="app_name" class="input" value="${esc(settings.app_name || 'PureCloud')}" required>
                         </div>
                         <div class="form-group">
-                            <label>
+                            <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
                                 <input type="checkbox" name="enable_webdav" value="1" ${(settings.enable_webdav ?? '1') === '1' ? 'checked' : ''}>
-                                WebDAV-Netzlaufwerk-Schnittstelle aktivieren
+                                <span>WebDAV-Netzlaufwerk-Schnittstelle aktivieren</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
+                                <input type="checkbox" name="onlyoffice_enabled" value="1" ${(settings.onlyoffice_enabled ?? '1') === '1' ? 'checked' : ''}>
+                                <span>Weboffice (OnlyOffice) für Word-, Excel- & PowerPoint-Dokumente aktivieren</span>
                             </label>
                         </div>
                         <div class="form-row" style="margin-bottom:0.75rem">
@@ -9566,10 +9576,12 @@
                     const sRes = await apiPost('admin_save_settings', {
                         app_name: fd.get('app_name'),
                         enable_webdav: fd.get('enable_webdav') === '1',
+                        onlyoffice_enabled: fd.get('onlyoffice_enabled') === '1',
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
                     });
+                    state.onlyofficeEnabled = (fd.get('onlyoffice_enabled') === '1');
                     state.appName = sRes.settings.app_name;
                     $('#app-title-text').textContent = state.appName;
                     document.title = state.appName;

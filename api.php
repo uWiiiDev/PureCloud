@@ -294,6 +294,9 @@ try {
                     'used_bytes'  => $user['used_bytes'],
                     'quota_bytes' => $user['quota_bytes'],
                 ],
+                'settings' => [
+                    'onlyoffice_enabled' => OnlyOffice::isEnabled(),
+                ],
             ]);
 
         case 'folder_tree':
@@ -910,6 +913,9 @@ try {
             }
             if (isset($input['enable_webdav'])) {
                 Database::setSetting('enable_webdav', !empty($input['enable_webdav']) ? '1' : '0');
+            }
+            if (isset($input['onlyoffice_enabled'])) {
+                Database::setSetting('onlyoffice_enabled', !empty($input['onlyoffice_enabled']) ? '1' : '0');
             }
             if (isset($input['github_repo']) && trim((string)$input['github_repo']) !== '') {
                 Database::setSetting('github_repo', trim((string)$input['github_repo']));
