@@ -363,6 +363,8 @@ class Database
             'onlyoffice_enabled'    => '1',
             'onlyoffice_url'        => 'https://office.runready.cloud',
             'onlyoffice_jwt_secret' => 'de11c2b19303b1974dc21fec5daa6a73ad737015b8934d50d8949d818ed5fd30',
+            'pdf_studio_enabled'    => '1',
+            'pdf_studio_url'        => '/pdf-werkstatt/',
             'trash_retention_days'     => '30',
             'default_quota_mb'         => '5120',
             'password_min_length'      => '8',

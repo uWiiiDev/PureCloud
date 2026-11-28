@@ -1276,6 +1276,7 @@
             const data = res.data;
             if (res.settings) {
                 state.onlyofficeEnabled = Boolean(res.settings.onlyoffice_enabled);
+                state.pdfStudioEnabled = Boolean(res.settings.pdf_studio_enabled);
             }
             state.permission = data.permission || 'owner';
             state.isGroupTree = Boolean(data.is_group_tree);
@@ -2250,6 +2251,14 @@
                 `;
             }
 
+            if (!isFolder && isPdfStudioFile(item.name)) {
+                itemsHtml += `
+                    <button type="button" class="dropdown-item" data-ctx-act="pdfstudio">
+                        📑 In PDF-Werkstatt bearbeiten
+                    </button>
+                `;
+            }
+
             // Open location if in search or if item has folder_path
             if (item.folder_path || (state.search && state.search.trim() !== '')) {
                 itemsHtml += `
@@ -3072,6 +3081,10 @@
         switch (act) {
             case 'weboffice':
                 openOfficeEditorModal(item);
+                break;
+
+            case 'pdfstudio':
+                openPdfStudio(item);
                 break;
 
             case 'download':
@@ -4002,6 +4015,17 @@
         window.open(`office.php?id=${file.id}`, '_blank');
     }
 
+    function isPdfStudioFile(fileName) {
+        if (!fileName) return false;
+        if (state.pdfStudioEnabled === false) return false;
+        const ext = fileName.split('.').pop().toLowerCase();
+        return ext === 'pdf';
+    }
+
+    function openPdfStudio(file) {
+        window.open(`pdf_studio.php?id=${file.id}`, '_blank');
+    }
+
     function openCreateOfficeModal(type, targetFolderId) {
         const titleMap = {
             docx: 'Neues Word-Dokument',
@@ -4128,6 +4152,7 @@
                     ${(!file.is_encrypted && file.category === 'image' && ['owner', 'write'].includes(state.permission)) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-optimize">🗜️ Optimieren</button>` : ''}
                     ${(file.category === 'image') ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-exif">🧭 EXIF</button>` : ''}
                     ${(!file.is_encrypted && file.category === 'pdf' && ['owner', 'write'].includes(state.permission)) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-sign">✍️ Signieren</button>` : ''}
+                    ${(!file.is_encrypted && file.category === 'pdf' && state.pdfStudioEnabled) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-pdf-studio" title="In der PDF-Werkstatt bearbeiten (Vollbild)">📑 PDF-Werkstatt</button>` : ''}
                     <button type="button" class="btn btn-ghost btn-sm" id="modal-btn-note">📝 ${file.notes ? 'Notiz' : '+ Notiz'}</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="modal-btn-versions">🕒 Versionen ${file.version_count > 0 ? `(${file.version_count + 1})` : ''}</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="modal-btn-vault">🔒 Verschlüsseln</button>
@@ -4147,6 +4172,9 @@
         });
         $('#modal-btn-sign')?.addEventListener('click', () => {
             openPdfSignModal(file);
+        });
+        $('#modal-btn-pdf-studio')?.addEventListener('click', () => {
+            openPdfStudio(file);
         });
         $('#modal-btn-vault')?.addEventListener('click', () => {
             openVaultModal(file);
@@ -9091,6 +9119,18 @@
                                 <input type="password" name="onlyoffice_jwt_secret" class="input" value="${esc(settings.onlyoffice_jwt_secret || '')}" placeholder="Schlüssel eintragen">
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
+                                <input type="checkbox" name="pdf_studio_enabled" value="1" ${(settings.pdf_studio_enabled ?? '1') === '1' ? 'checked' : ''}>
+                                <span>PDF-Werkstatt-Integration (PDF bearbeiten, OCR, Seiten sortieren) aktivieren</span>
+                            </label>
+                        </div>
+                        <div class="form-row" style="margin-bottom:0.75rem;padding:0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+                            <div style="flex:1">
+                                <label class="small muted">PDF-Werkstatt URL</label>
+                                <input type="text" name="pdf_studio_url" class="input" value="${esc(settings.pdf_studio_url || '/pdf-werkstatt/')}" placeholder="/pdf-werkstatt/">
+                            </div>
+                        </div>
                         <div class="form-row" style="margin-bottom:0.75rem">
                             <div style="flex:2">
                                 <label class="small muted">GitHub Repository (Owner/Repo)</label>
@@ -9849,6 +9889,8 @@
                         onlyoffice_enabled: fd.get('onlyoffice_enabled') === '1',
                         onlyoffice_url: fd.get('onlyoffice_url') || '',
                         onlyoffice_jwt_secret: fd.get('onlyoffice_jwt_secret') || '',
+                        pdf_studio_enabled: fd.get('pdf_studio_enabled') === '1',
+                        pdf_studio_url: fd.get('pdf_studio_url') || '/pdf-werkstatt/',
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
@@ -9860,6 +9902,7 @@
                         enforce_2fa: fd.get('enforce_2fa') === '1',
                     });
                     state.onlyofficeEnabled = (fd.get('onlyoffice_enabled') === '1');
+                    state.pdfStudioEnabled = (fd.get('pdf_studio_enabled') === '1');
                     state.appName = sRes.settings.app_name;
                     $('#app-title-text').textContent = state.appName;
                     document.title = state.appName;

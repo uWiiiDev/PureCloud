@@ -10,6 +10,7 @@ use Cloud\Database;
 use Cloud\FileManager;
 use Cloud\FunctionalTestSuite;
 use Cloud\OnlyOffice;
+use Cloud\PdfStudio;
 use Cloud\SelfTest;
 use Cloud\ShareManager;
 use Cloud\TwoFactor;
@@ -216,6 +217,131 @@ try {
         jsonResponse($res);
     }
 
+    // PDF-Werkstatt integration endpoints (authenticated via HMAC Action Token)
+    if ($action === 'pdf_studio_download') {
+        $token = (string)($_GET['token'] ?? '');
+        $payload = PdfStudio::verifyToken($token);
+        if (!$payload || ($payload['action'] ?? '') !== 'pdf_studio_handoff') {
+            http_response_code(403);
+            echo 'Ungültiger oder abgelaufener Token.';
+            exit;
+        }
+        $fileId = (int)$payload['file_id'];
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('SELECT * FROM files WHERE id = :id AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([':id' => $fileId]);
+        $file = $stmt->fetch();
+        if (!$file) {
+            http_response_code(404);
+            echo 'Datei nicht gefunden.';
+            exit;
+        }
+        $filePath = Database::FILES_DIR . '/' . basename($file['storage_name']);
+        if (!is_file($filePath)) {
+            http_response_code(404);
+            echo 'Physische Datei nicht gefunden.';
+            exit;
+        }
+        FileManager::streamPhysicalFile($filePath, $file['name'], 'application/pdf', false);
+        exit;
+    }
+
+    if ($action === 'pdf_studio_save' && $method === 'POST') {
+        $token = (string)($_POST['token'] ?? $_GET['token'] ?? '');
+        $payload = PdfStudio::verifyToken($token);
+        if (!$payload || ($payload['action'] ?? '') !== 'pdf_studio_handoff') {
+            jsonResponse(['ok' => false, 'error' => 'Ungültiger oder abgelaufener Token.'], 403);
+        }
+        if (empty($payload['can_write'])) {
+            jsonResponse(['ok' => false, 'error' => 'Keine Schreibberechtigung für diese Datei.'], 403);
+        }
+        $fileId = (int)$payload['file_id'];
+        $userId = (int)$payload['user_id'];
+
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('SELECT * FROM files WHERE id = :id AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([':id' => $fileId]);
+        $file = $stmt->fetch();
+        if (!$file) {
+            jsonResponse(['ok' => false, 'error' => 'Datei in PureCloud nicht gefunden.'], 404);
+        }
+
+        $tmpPath = Database::CHUNKS_DIR . '/pdf_save_' . bin2hex(random_bytes(8));
+        $written = false;
+
+        if (isset($_FILES['file']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
+            $written = move_uploaded_file($_FILES['file']['tmp_name'], $tmpPath);
+        } elseif (isset($_POST['pdf_base64'])) {
+            $raw = base64_decode((string)$_POST['pdf_base64']);
+            if ($raw !== false && strlen($raw) > 10) {
+                file_put_contents($tmpPath, $raw);
+                $written = true;
+            }
+        } else {
+            $rawInput = file_get_contents('php://input');
+            if (strlen($rawInput) > 10 && substr($rawInput, 0, 4) === '%PDF') {
+                file_put_contents($tmpPath, $rawInput);
+                $written = true;
+            }
+        }
+
+        if (!$written || !is_file($tmpPath) || filesize($tmpPath) === 0) {
+            @unlink($tmpPath);
+            jsonResponse(['ok' => false, 'error' => 'Keine gültigen PDF-Daten empfangen.'], 400);
+        }
+
+        $ownerId = (int)$file['owner_id'];
+        $newSize = (int)filesize($tmpPath);
+        $diffBytes = $newSize - (int)$file['size_bytes'];
+        if ($diffBytes > 0 && !Auth::canFitBytes($ownerId, $diffBytes)) {
+            @unlink($tmpPath);
+            jsonResponse(['ok' => false, 'error' => 'Speicherplatz-Kontingent (Quota) überschritten.'], 400);
+        }
+
+        // Archive previous version in revision history
+        FileManager::archiveFileVersion($fileId, $file['storage_name'], (int)$file['size_bytes'], $file['sha256'] ?? '');
+        FileManager::purgeThumbnail($file['storage_name']);
+
+        $ext = 'pdf';
+        $newStorageName = bin2hex(random_bytes(16)) . '.' . $ext;
+        $destPath = Database::FILES_DIR . '/' . $newStorageName;
+
+        if (!rename($tmpPath, $destPath)) {
+            if (!copy($tmpPath, $destPath)) {
+                @unlink($tmpPath);
+                jsonResponse(['ok' => false, 'error' => 'Konnte Datei nicht auf dem Speicher ablegen.'], 500);
+            }
+            @unlink($tmpPath);
+        }
+
+        $sha256 = hash_file('sha256', $destPath);
+        $upd = $pdo->prepare("
+            UPDATE files
+            SET storage_name = :sname,
+                size_bytes   = :sz,
+                sha256       = :sha,
+                updated_at   = datetime('now')
+            WHERE id = :id
+        ");
+        $upd->execute([
+            ':sname' => $newStorageName,
+            ':sz'    => $newSize,
+            ':sha'   => $sha256,
+            ':id'    => $fileId,
+        ]);
+
+        if ($diffBytes !== 0) {
+            Auth::adjustUsedBytes($ownerId, $diffBytes);
+        }
+
+        jsonResponse([
+            'ok'      => true,
+            'message' => 'Dokument erfolgreich in PureCloud gespeichert.',
+            'file_id' => $fileId,
+            'size'    => $newSize,
+        ]);
+    }
+
     // 2. Require authenticated user for all remaining endpoints
     $user = Auth::currentUser();
     if (!$user) {
@@ -307,6 +433,7 @@ try {
                 ],
                 'settings' => [
                     'onlyoffice_enabled' => OnlyOffice::isEnabled(),
+                    'pdf_studio_enabled' => PdfStudio::isEnabled(),
                 ],
             ]);
 
@@ -933,6 +1060,12 @@ try {
             }
             if (isset($input['onlyoffice_jwt_secret']) && trim((string)$input['onlyoffice_jwt_secret']) !== '') {
                 Database::setSetting('onlyoffice_jwt_secret', trim((string)$input['onlyoffice_jwt_secret']));
+            }
+            if (isset($input['pdf_studio_enabled'])) {
+                Database::setSetting('pdf_studio_enabled', !empty($input['pdf_studio_enabled']) ? '1' : '0');
+            }
+            if (isset($input['pdf_studio_url']) && trim((string)$input['pdf_studio_url']) !== '') {
+                Database::setSetting('pdf_studio_url', rtrim(trim((string)$input['pdf_studio_url']), '/'));
             }
             if (isset($input['github_repo']) && trim((string)$input['github_repo']) !== '') {
                 Database::setSetting('github_repo', trim((string)$input['github_repo']));

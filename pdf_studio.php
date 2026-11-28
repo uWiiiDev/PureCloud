@@ -1,0 +1,57 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/src/bootstrap.php';
+
+use Cloud\Auth;
+use Cloud\FileManager;
+use Cloud\PdfStudio;
+
+Auth::startSession();
+Auth::sendSecurityHeaders();
+
+$user = Auth::currentUser();
+if (!$user) {
+    header('Location: index.php');
+    exit;
+}
+
+if (!PdfStudio::isEnabled()) {
+    http_response_code(403);
+    die('Die PDF-Werkstatt ist derzeit in den Administrator-Einstellungen deaktiviert.');
+}
+
+$fileId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+if ($fileId <= 0) {
+    http_response_code(400);
+    die('Ungültige Datei-ID.');
+}
+
+$userId = (int)$user['id'];
+$access = FileManager::resolveFileAccess($userId, $fileId);
+if (!$access || !$access['file']) {
+    http_response_code(404);
+    die('Datei nicht gefunden oder kein Zugriff.');
+}
+
+$file = $access['file'];
+if ((int)($file['is_encrypted'] ?? 0) === 1) {
+    http_response_code(400);
+    die('Verschlüsselte Tresor-Dateien können nicht direkt an die PDF-Werkstatt übergeben werden.');
+}
+
+if (!PdfStudio::isSupportedFile((string)$file['name'])) {
+    http_response_code(400);
+    die('Dieser Dateityp wird von der PDF-Werkstatt nicht unterstützt.');
+}
+
+$targetUrl = PdfStudio::buildHandoffUrl(
+    $userId,
+    (string)$user['username'],
+    (string)($user['display_name'] ?? $user['username']),
+    $file,
+    (bool)$access['can_write']
+);
+
+header('Location: ' . $targetUrl);
+exit;
