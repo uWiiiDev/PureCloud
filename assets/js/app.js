@@ -397,6 +397,11 @@
             openSpotlight();
             return;
         }
+        if (e.key === 'F1') {
+            e.preventDefault();
+            openHelpModal();
+            return;
+        }
         if (e.key === 'Escape' && !$('#modal-backdrop').classList.contains('hidden')) {
             closeModal();
         }
@@ -8159,6 +8164,147 @@
 
     function isRunningAsPwa() {
         return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    // Help & Manual Modal
+    $('#btn-open-help')?.addEventListener('click', () => {
+        setMobileSidebarOpen(false);
+        openHelpModal('help-office');
+    });
+    $('#btn-open-help-top')?.addEventListener('click', () => {
+        openHelpModal('help-office');
+    });
+
+    function openHelpModal(initialTab = 'help-office') {
+        const davUrl = `${window.location.origin}/webdav.php/`;
+        openModal('❓ Hilfe & Anleitung', `
+            <div class="tabs" style="overflow-x:auto;white-space:nowrap;padding-bottom:0.35rem;margin-bottom:1rem">
+                <button type="button" class="tab-btn ${initialTab === 'help-office' ? 'active' : ''}" data-help-tab="help-office">📝 Weboffice</button>
+                <button type="button" class="tab-btn ${initialTab === 'help-shares' ? 'active' : ''}" data-help-tab="help-shares">🔗 Freigaben & Gäste</button>
+                <button type="button" class="tab-btn ${initialTab === 'help-vault' ? 'active' : ''}" data-help-tab="help-vault">🔒 Tresor & 2FA</button>
+                <button type="button" class="tab-btn ${initialTab === 'help-webdav' ? 'active' : ''}" data-help-tab="help-webdav">📡 Netzlaufwerk (WebDAV)</button>
+                <button type="button" class="tab-btn ${initialTab === 'help-shortcuts' ? 'active' : ''}" data-help-tab="help-shortcuts">⌨️ Tastenkürzel</button>
+            </div>
+
+            <!-- Tab 1: Weboffice -->
+            <div id="help-office" class="${initialTab === 'help-office' ? '' : 'hidden'}">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.85rem;background:var(--bg)">
+                    <h3 style="margin-top:0;display:flex;align-items:center;gap:0.5rem">
+                        <span>📝</span><span>Weboffice (Word, Excel, PowerPoint)</span>
+                    </h3>
+                    <p class="small muted" style="margin-bottom:0.75rem">
+                        Bearbeiten Sie Office-Dokumente direkt im Browser – allein oder gleichzeitig mit Kollegen und externen Gästen in Echtzeit.
+                    </p>
+                    <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;line-height:1.6">
+                        <li><strong>Neues Dokument anlegen:</strong> Oben auf <code>➕ Neu</code> klicken oder Rechtsklick auf den Hintergrund ➔ <em>📘 Word</em>, <em>📗 Excel</em> oder <em>📙 PowerPoint</em>.</li>
+                        <li><strong>Dokumente öffnen:</strong> Einfacher Klick auf eine Office-Datei öffnet diese automatisch im neuen Vollbild-Tab.</li>
+                        <li><strong>👥 Echtzeit-Kollaboration:</strong> Mehrere Personen können zeitgleich im selben Dokument arbeiten. Jeder Teilnehmer hat eine eigene Cursor-Farbe und Namensmarkierung.</li>
+                        <li><strong>💾 Automatisches Speichern:</strong> Alle Eingaben werden kontinuierlich im Hintergrund gesichert. Beim Schließen des Tabs wird die finale Version automatisch in PureCloud gespeichert.</li>
+                        <li><strong>Sofortiges Zwischenspeichern:</strong> Drücken Sie im Weboffice jederzeit <kbd>Strg</kbd>+<kbd>S</kbd> oder klicken Sie auf das Disketten-Symbol, um sofort einen Revisionsstand zu erzeugen.</li>
+                        <li><strong>🕒 Versionsverlauf:</strong> Vorherige Stände bleiben in PureCloud erhalten (Rechtsklick auf Datei ➔ <em>🕒 Versionen</em>).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tab 2: Freigaben & Gäste -->
+            <div id="help-shares" class="${initialTab === 'help-shares' ? '' : 'hidden'}">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.85rem;background:var(--bg)">
+                    <h3 style="margin-top:0;display:flex;align-items:center;gap:0.5rem">
+                        <span>🔗</span><span>Dateien & Ordner teilen</span>
+                    </h3>
+                    <p class="small muted" style="margin-bottom:0.75rem">
+                        Teilen Sie Dateien mit anderen Cloud-Nutzern oder generieren Sie geschützte öffentliche Freigabe-Links für Kunden und Gäste.
+                    </p>
+                    <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;line-height:1.6">
+                        <li><strong>Link erstellen:</strong> Rechtsklick auf Datei oder Ordner ➔ <em>🔗 Freigeben</em>.</li>
+                        <li><strong>✏️ Im Weboffice bearbeiten:</strong> Erlaubt externen Gästen (ohne Cloud-Konto), das Dokument direkt im Weboffice mitzubearbeiten.</li>
+                        <li><strong>📬 Digitaler Briefkasten (File-Drop):</strong> Bei Ordnern können Gäste Dateien hochladen, ohne den restlichen Ordnerinhalt zu sehen.</li>
+                        <li><strong>Schutzoptionen:</strong> Links können mit Passwort, automatischem Ablaufdatum (z. B. nach 7 Tagen) und Download-Limit geschützt werden.</li>
+                        <li><strong>📱 QR-Code:</strong> Im Freigabe-Dialog lässt sich mit einem Klick ein QR-Code für Smartphones erzeugen.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tab 3: Tresor & 2FA -->
+            <div id="help-vault" class="${initialTab === 'help-vault' ? '' : 'hidden'}">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.85rem;background:var(--bg)">
+                    <h3 style="margin-top:0;display:flex;align-items:center;gap:0.5rem">
+                        <span>🔒</span><span>Zero-Knowledge Tresor & Sicherheit</span>
+                    </h3>
+                    <p class="small muted" style="margin-bottom:0.75rem">
+                        Sensible Unterlagen mit echter Ende-zu-Ende AES-256-GCM Verschlüsselung schützen.
+                    </p>
+                    <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;line-height:1.6">
+                        <li><strong>In den Tresor legen:</strong> Dateien einfach per Drag & Drop auf <em>🔒 Tresor</em> in der linken Leiste ziehen oder per Rechtsklick verschlüsseln.</li>
+                        <li><strong>Passwort-Sicherheit:</strong> Die Verschlüsselung erfolgt mit Ihrem persönlichen Passwort. Ohne dieses Passwort kann niemand (auch kein Administrator) auf den Inhalt zugreifen.</li>
+                        <li><strong>🔐 Zwei-Faktor-Authentifizierung (2FA):</strong> Unter <em>👤 Profil</em> (unten links) ➔ <em>🔐 2FA</em> können Sie Authenticator-Apps (TOTP), Passkeys (Fingerabdruck / FaceID) oder E-Mail-Codes aktivieren.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tab 4: WebDAV -->
+            <div id="help-webdav" class="${initialTab === 'help-webdav' ? '' : 'hidden'}">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.85rem;background:var(--bg)">
+                    <h3 style="margin-top:0;display:flex;align-items:center;gap:0.5rem">
+                        <span>📡</span><span>Netzlaufwerk (WebDAV) einbinden</span>
+                    </h3>
+                    <p class="small muted" style="margin-bottom:0.75rem">
+                        Binden Sie PureCloud direkt in den Windows Explorer, macOS Finder oder Smartphones ein.
+                    </p>
+                    <div style="background:var(--card-bg, #0f172a);padding:0.6rem 0.8rem;border-radius:8px;border:1px solid var(--border);font-family:monospace;font-size:0.85rem;margin-bottom:0.75rem;word-break:break-all">
+                        ${esc(davUrl)}
+                    </div>
+                    <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;line-height:1.6">
+                        <li><strong>Windows Explorer:</strong> „Dieser PC“ ➔ <em>Netzlaufwerk verbinden</em> ➔ Adresse oben eintragen.</li>
+                        <li><strong>macOS Finder:</strong> <kbd>Cmd</kbd>+<kbd>K</kbd> ➔ Adresse eintragen und verbinden.</li>
+                        <li><strong>Linux:</strong> Im Dateimanager unter <em>Andere Orte</em> ➔ <code>davs://runready.cloud/webdav.php/</code></li>
+                        <li><strong>App-Passwort:</strong> Unter <em>👤 Profil</em> ➔ <em>📡 WebDAV</em> können Sie ein separates Kennwort für Ihre Netzlaufwerke generieren.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tab 5: Tastenkürzel -->
+            <div id="help-shortcuts" class="${initialTab === 'help-shortcuts' ? '' : 'hidden'}">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.85rem;background:var(--bg)">
+                    <h3 style="margin-top:0;display:flex;align-items:center;gap:0.5rem">
+                        <span>⌨️</span><span>Tastatur-Kurzbefehle & Gesten</span>
+                    </h3>
+                    <div style="display:grid;grid-template-columns:auto 1fr;gap:0.5rem 1rem;align-items:center;font-size:0.9rem">
+                        <div><kbd>Strg</kbd>+<kbd>K</kbd></div><div>Universelle Schnellsuche nach allen Dateien</div>
+                        <div><kbd>Strg</kbd>+<kbd>C</kbd></div><div>Ausgewählte Dateien kopieren</div>
+                        <div><kbd>Strg</kbd>+<kbd>X</kbd></div><div>Ausgewählte Dateien ausschneiden</div>
+                        <div><kbd>Strg</kbd>+<kbd>V</kbd></div><div>In aktuellen Ordner einfügen</div>
+                        <div><kbd>Strg</kbd>+<kbd>Z</kbd></div><div>Letzte Aktion rückgängig machen (Verschieben, Löschen, etc.)</div>
+                        <div><kbd>F1</kbd></div><div>Dieses Hilfefenster öffnen</div>
+                        <div><kbd>F2</kbd></div><div>Ausgewählte Datei umbenennen</div>
+                        <div><kbd>Leertaste</kbd></div><div>Schnellvorschau öffnen / schließen</div>
+                        <div><kbd>Entf</kbd></div><div>In den Papierkorb verschieben</div>
+                        <div><kbd>Esc</kbd></div><div>Dialoge, Vorschau oder Menüs schließen</div>
+                        <div><kbd>◫</kbd> (Split-View)</div><div>Zweifenstermodus zum Vergleichen & Verschieben</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;border-top:1px solid var(--border);padding-top:0.85rem">
+                <span class="small muted">Vollständiges Handbuch im Repository verfügbar</span>
+                <a href="https://github.com/uWiiiDev/PureCloud/blob/main/HILFE.md" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+                    📖 Ausführliche HILFE.md öffnen ↗
+                </a>
+            </div>
+        `, 'lg');
+
+        // Tab switcher inside Help Modal
+        const dialog = $('#modal-dialog');
+        $$('[data-help-tab]', dialog).forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.helpTab;
+                $$('[data-help-tab]', dialog).forEach((b) => b.classList.toggle('active', b === btn));
+                ['help-office', 'help-shares', 'help-vault', 'help-webdav', 'help-shortcuts'].forEach((t) => {
+                    const el = $(`#${t}`, dialog);
+                    if (el) el.classList.toggle('hidden', t !== target);
+                });
+            });
+        });
     }
 
     // User Profile & 2FA Security Modal

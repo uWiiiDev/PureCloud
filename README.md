@@ -18,19 +18,26 @@ Fokussierte, extrem schnelle und zu **100 % autarke** selbstgehostete Datei-Clou
    - **Upload-Konflikt-Behandlung (`⚠️`):** Bei Namenskonflikten wahlweise *Überschreiben* (sichert bisherige Version), *Beide behalten* (automatische Nummerierung) oder *Überspringen*.
    - **ZIP-Werkzeuge:** ZIP-Archive im Browser inspizieren, direkt auf dem Server entpacken (inkl. Zip-Slip-, Symlink- & ZIP-Bomben-Schutz) oder beliebige Ordner/Dateien als `.zip` herunterladen.
 
-2. **🔒 AES-256-GCM Zero-Knowledge Tresor (Dateien & ganze Ordner)**
+2. **📝 Weboffice & Echtzeit-Kollaboration (Word, Excel, PowerPoint)**
+   - **Vollwertige Office-Suite im Browser:** Öffnen, Erstellen und Bearbeiten von `.docx`, `.xlsx`, `.pptx` (sowie ODF und Textdateien) via nahtloser OnlyOffice-Integration.
+   - **Simultane Zusammenarbeit (Fast Co-Editing):** Mehrere Benutzer oder Gäste können zeitgleich am selben Dokument mit separaten Farb-Cursorn und Namensfahnen arbeiten.
+   - **Autospeichern & Zwischenspeichern:** Unterbrechungsfreie automatische Speicherung und manuelle Zwischenspeicherung (`Strg+S`) direkt in die PureCloud-Versionshistorie.
+   - **Gast-Freigaben mit Schreibrechten:** Öffentliche Freigaben können mit Schreibrecht versehen werden, sodass externe Personen ohne Cloud-Account Dokumente im Browser mitbearbeiten können.
+   - **Flexible Server-Anbindung:** Einstellbar über die Admin-Oberfläche (Ein/Aus, beliebige Server-URL und JWT-Geheimschlüssel).
+
+3. **🔒 AES-256-GCM Zero-Knowledge Tresor (Dateien & ganze Ordner)**
    - Einzelne Dateien oder **komplette Ordnerstrukturen (rekursiv)** lassen sich mit einem persönlichen Passwort (`PBKDF2-HMAC-SHA256`, 100.000 Iterationen, 96-Bit IV, 128-Bit Auth-Tag) verschlüsseln – auch direkt per Drag & Drop auf `🔒 Tresor`.
    - Entschlüsselung entweder dauerhaft oder *on-the-fly* beim einmaligen Download.
 
-3. **👪 Benutzergruppen & Gruppenordner (wie in Nextcloud)**
+4. **👪 Benutzergruppen & Gruppenordner (wie in Nextcloud)**
    - **Benutzergruppen (`⚙️ Admin` → `👪 Gruppen`):** Beliebig viele Teams/Gruppen anlegen und Mitglieder zuweisen.
    - **Zentrale Gruppenordner (`⚙️ Admin` → `📂 Gruppenordner`):** Vom Administrator angelegte Gruppenordner werden für alle Mitglieder der zugewiesenen Gruppe(n) automatisch im Sammelordner **`📁 Gruppenordner`** bereitgestellt (geschützt vor versehentlichem Löschen oder Umbenennen).
 
-4. **🔗 Teilen per Link & Interne Freigaben**
-   - **Öffentliche Links (`share.php`):** Optional mit Passwort, Ablaufdatum, Download-Limit und 3 Ordner-Modi (*Nur Download*, *Digitaler Briefkasten / File-Drop* oder *Lesen & Hochladen*).
+5. **🔗 Teilen per Link & Interne Freigaben**
+   - **Öffentliche Links (`share.php`):** Optional mit Passwort, Ablaufdatum, Download-Limit und 3 Ordner-Modi (*Nur Download*, *Digitaler Briefkasten / File-Drop* oder *Lesen & Hochladen*) sowie Weboffice-Bearbeitung für Einzeldokumente.
    - **Interne Freigaben:** Ordner und Dateien gezielt für einzelne Cloud-Benutzer oder ganze Benutzergruppen mit *Lese-* oder *Schreibrecht* freigeben.
 
-5. **🛡️ Gehärtete Sicherheit & 2-Faktor-Authentifizierung (2FA)**
+6. **🛡️ Gehärtete Sicherheit & 2-Faktor-Authentifizierung (2FA)**
    - **3 kombinierbare 2FA-Methoden:**
      - **📱 Authenticator-App (TOTP, RFC 6238)** inkl. **100 % lokaler SVG-QR-Code-Generierung** (keine Datenweitergabe an externe QR-Server).
      - **🔑 Biometrie / Passkeys (WebAuthn):** Fingerabdruck, FaceID oder Windows Hello.
@@ -38,10 +45,16 @@ Fokussierte, extrem schnelle und zu **100 % autarke** selbstgehostete Datei-Clou
    - **30 Tage „Angemeldet bleiben“** über kryptografisch gehashte Selector/Validator-Tokens (`SHA-256`).
    - **Brute-Force-Rate-Limiting**, strikte `Content-Security-Policy` (Sandbox gegen Stored XSS) und eigene **WebDAV-App-Passwörter**.
 
-6. **📡 Native WebDAV-Schnittstelle (`webdav.php`) & Desktop Sync-Client**
+7. **📡 Native WebDAV-Schnittstelle (`webdav.php`) & Desktop Sync-Client**
    - Direkt als Netzlaufwerk im Windows Explorer, macOS Finder, unter Linux (`davfs2`/GNOME/KDE) oder auf dem Smartphone einbindbar.
    - Installierbar als **Progressive Web App (PWA)** auf Desktop, Android und iOS.
    - **🖥️ Eigener Desktop Sync-Client (Tauri 2.0):** Ein nativer, maßgeschneiderter Sync-Client für Linux, Windows und macOS mit System-Tray und Echtzeit-Synchronisation im Ordner [`desktop/`](desktop/).
+
+---
+
+## 📖 Ausführliches Benutzerhandbuch
+Für eine detaillierte Anleitung aller Funktionen, Tastenkürzel und Schritt-für-Schritt-Anleitungen siehe:  
+👉 **[HILFE.md — Vollständiges Benutzerhandbuch](HILFE.md)**
 
 ---
 

@@ -1,0 +1,185 @@
+# 📖 PureCloud — Benutzerhandbuch & Hilfe
+
+Willkommen bei **PureCloud**! Dieses Handbuch bietet Ihnen und Ihren Nutzern eine vollständige Übersicht über alle Funktionen, praktische Tipps, Tastatur-Shortcuts und Schritt-für-Schritt-Anleitungen.
+
+---
+
+## 📑 Inhaltsverzeichnis
+1. [📝 Weboffice (Word, Excel, PowerPoint)](#1--weboffice-word-excel-powerpoint)
+2. [📁 Dateiverwaltung & Navigation](#2--dateiverwaltung--navigation)
+3. [🔗 Freigaben & Zusammenarbeit mit Gästen](#3--freigaben--zusammenarbeit-mit-gästen)
+4. [🔒 Tresor & Zero-Knowledge-Verschlüsselung](#4--tresor--zero-knowledge-verschlüsselung)
+5. [🛡️ Zwei-Faktor-Authentifizierung (2FA) & Sicherheit](#5--zwei-faktor-authentifizierung-2fa--sicherheit)
+6. [📡 Netzlaufwerk (WebDAV) auf PC & Smartphone einbinden](#6--netzlaufwerk-webdav-auf-pc--smartphone-einbinden)
+7. [⌨️ Tastatur-Kurzbefehle & Gesten](#7--tastatur-kurzbefehle--gesten)
+8. [🕒 Versionierung & Rückgängig-Verlauf](#8--versionierung--rückgängig-verlauf)
+9. [⚙️ Verwaltung & Administrator-Funktionen](#9--verwaltung--administrator-funktionen)
+
+---
+
+## 1. 📝 Weboffice (Word, Excel, PowerPoint)
+
+Mit dem integrierten Weboffice (OnlyOffice) können Sie Office-Dokumente direkt im Browser ansehen, erstellen und gleichzeitig mit anderen in Echtzeit bearbeiten – ohne dass Microsoft Office lokal installiert sein muss.
+
+### Unterstützte Dateiformate
+* **Texte / Word:** `.docx`, `.doc`, `.odt`, `.rtf`, `.txt`
+* **Tabellen / Excel:** `.xlsx`, `.xls`, `.ods`, `.csv`
+* **Präsentationen / PowerPoint:** `.pptx`, `.ppt`, `.odp`
+
+### Neues Dokument anlegen
+1. Klicken Sie in der oberen Leiste auf **`➕ Neu`** (oder führen Sie einen Rechtsklick auf den Hintergrund aus).
+2. Wählen Sie:
+   * 📘 **Neues Word-Dokument**
+   * 📗 **Neue Excel-Tabelle**
+   * 📙 **Neue Präsentation**
+3. Geben Sie den gewünschten Namen ein. Das Dokument wird sofort erstellt und im Weboffice geöffnet.
+
+### Dokumente öffnen & bearbeiten
+* **1-Klick im Vollbild:** Ein Klick auf ein Office-Dokument öffnet dieses automatisch in einem neuen, übersichtlichen Vollbild-Browser-Tab.
+* **Alternativ über Kontextmenü:** Rechtsklick auf die Datei ➔ **`📝 Im Weboffice bearbeiten`**.
+
+### 👥 Echtzeit-Kollaboration (Simultanes Bearbeiten)
+* **Gleichzeitig am selben Dokument:** Mehrere Benutzer (oder eingeladene Gäste) können dasselbe Dokument zeitgleich bearbeiten.
+* **Farbige Cursor:** Jeder Bearbeiter erhält automatisch eine eigene Farbe und Namensfahne. Änderungen der anderen Personen erscheinen verzögerungsfrei im Subsekunden-Takt.
+
+### 💾 Automatisches Speichern & Zwischenspeichern
+* **Kontinuierlich gesichert:** Jedes getippte Zeichen wird sofort im Cache des Document Servers gesichert.
+* **Automatisches Zurückschreiben:** Sobald alle Bearbeiter das Dokument schließen, wird die fertige Datei automatisch in PureCloud gespeichert.
+* **Zwischenversion speichern (Forcesave):** Sie können jederzeit während des Schreibens auf das **Disketten-Symbol** oben links klicken oder **`Strg + S`** drücken. PureCloud erzeugt sofort eine neue Version in der Historie.
+
+---
+
+## 2. 📁 Dateiverwaltung & Navigation
+
+### Ansichten & Zweifenstermodus
+* **☰ Listenansicht:** Klassische Detailansicht mit Name, Größe, Änderungsdatum und Sortierfunktion per Spaltenklick.
+* **⊞ Kachelansicht:** Große Vorschaukacheln mit Thumbnails für Fotos, Grafiken und Dokumente.
+* **◫ Zweifenstermodus (Split-View):** Öffnet zwei Ordner nebeneinander. Ideal, um Dateien schnell und sicher per Drag & Drop zwischen zwei Verzeichnissen zu verschieben oder zu kopieren.
+
+### Uploads & Ordnerstrukturen
+* **Drag & Drop:** Ziehen Sie beliebig viele Dateien oder ganze Ordner von Ihrem Desktop direkt in den Browser.
+* **Große Dateien:** Uploads werden automatisch in 2-MB-Blöcke (Chunks) zerlegt. Selbst Dateien mit mehreren Gigabyte laden zuverlässig hoch.
+* **Namenskonflikte:** Sollte eine Datei bereits existieren, fragt PureCloud, ob Sie die Datei überschreiben (Vorversion wird archiviert), beide behalten oder überspringen möchten.
+
+### Integrierte Werkzeuge
+* **Bilder & Multimedia:** Schnelle Bildanzeige, Video-/Audio-Streaming und PDF-Vorschau.
+* **ZIP-Dateien:** Archive direkt im Browser öffnen, ansehen oder serverseitig entpacken.
+* **Farb-Tags & Notizen:** Weisen Sie Dateien 6 dezente Farbpunkte zu oder hinterlegen Sie Notizen, die auch über den Filter auffindbar sind.
+
+---
+
+## 3. 🔗 Freigaben & Zusammenarbeit mit Gästen
+
+### Öffentliche Freigabelinks (`share.php`)
+Rechtsklick auf eine Datei oder einen Ordner ➔ **`🔗 Freigeben`**.
+
+#### Freigabe-Modi für einzelne Dateien:
+* **👁️ Nur ansehen & herunterladen:** Der Empfänger kann die Datei ansehen und herunterladen.
+* **✏️ Im Weboffice bearbeiten (Lesen & Schreiben):** Der Empfänger kann Word-, Excel- oder PowerPoint-Dateien direkt im Browser bearbeiten – **ohne PureCloud-Konto**! Beim Öffnen kann der Gast optional seinen Namen angeben.
+
+#### Freigabe-Modi für Ordner:
+* **📥 Nur Download:** Gast kann Ordnerinhalte ansehen und als ZIP herunterladen.
+* **📬 Digitaler Briefkasten (File-Drop):** Externe Personen können Dateien in Ihren Ordner hochladen, sehen aber den restlichen Inhalt nicht (ideal für Kunden, Mandanten oder Schüler).
+* **🔄 Lesen & Hochladen:** Voller Lese- und Schreibzugriff auf den geteilten Ordner.
+
+#### Schutzoptionen:
+* **🔑 Passwortschutz:** Zugriff nur nach Eingabe des Passworts.
+* **⏳ Ablaufdatum:** Der Link wird nach Ablauf automatisch ungültig.
+* **🔢 Download-Limit:** Link erlischt nach einer vorgegebenen Anzahl an Aufrufen.
+* **📱 QR-Code:** Ein-Klick-Generierung eines QR-Codes zum schnellen Scannen auf Smartphones.
+
+### Interne Freigaben
+Teilen Sie Dateien und Ordner direkt mit anderen registrierten Cloud-Nutzern oder ganzen **Gruppen** mit flexiblen Lese- oder Schreibrechten.
+
+---
+
+## 4. 🔒 Tresor & Zero-Knowledge-Verschlüsselung
+
+Für streng vertrauliche Dokumente bietet PureCloud einen hardwarebeschleunigten **AES-256-GCM** Tresor.
+
+* **Echtes Zero-Knowledge:** Die Verschlüsselung wird mit einem von Ihnen gewählten Passwort über PBKDF2-HMAC-SHA256 (100.000 Runden) durchgeführt. Weder der Serveradministrator noch der Webhoster können den Inhalt entschlüsseln.
+* **Dateien verschlüsseln:** Ziehen Sie Dateien direkt auf **`🔒 Tresor`** in der linken Seitenleiste oder wählen Sie im Kontextmenü **`🔒 In Tresor legen`**.
+* **Entschlüsseln:** Im Tresor können Sie Dateien mit Ihrem Tresor-Passwort wieder dauerhaft entschlüsseln oder *on-the-fly* entschlüsselt herunterladen.
+
+---
+
+## 5. 🛡️ Zwei-Faktor-Authentifizierung (2FA) & Sicherheit
+
+Schützen Sie Ihr Benutzerkonto unter **`👤 Profil`** (Klick auf Ihren Namen unten links) ➔ Reiter **`🔐 2FA`**:
+
+1. **📱 Authenticator-App (TOTP):**
+   * Funktioniert mit allen gängigen Apps (Google Authenticator, Microsoft Authenticator, Aegis, Bitwarden, 2FAS, Apple Passwörter).
+   * Der Einrichtungs-QR-Code wird zu 100 % lokal auf dem Server generiert (keine Datenübertragung an Drittanbieter).
+2. **🔑 Biometrie / Passkeys (WebAuthn):**
+   * Blitzschnelle Anmeldung mit Fingerabdruck, FaceID oder Windows Hello.
+3. **✉️ E-Mail-Sicherheitscode:**
+   * Vor dem Login wird ein 6-stelliger Einmalcode per E-Mail gesendet.
+
+---
+
+## 6. 📡 Netzlaufwerk (WebDAV) auf PC & Smartphone einbinden
+
+Sie können PureCloud als normales Laufwerk in Ihr Betriebssystem einbinden:
+
+* **Server-Adresse:** `https://runready.cloud/webdav.php/`
+* **Benutzername:** Ihr Cloud-Benutzername
+* **Passwort:** Ihr Cloud-Passwort (oder ein unter `👤 Profil` ➔ `📡 WebDAV` generiertes separates **App-Passwort**)
+
+### Anleitung nach Betriebssystem:
+* **Windows (Explorer):**
+  1. Öffnen Sie den Arbeitsplatz („Dieser PC“).
+  2. Klicken Sie oben auf **„Netzlaufwerk verbinden“**.
+  3. Geben Sie die Adresse `https://runready.cloud/webdav.php/` ein und aktivieren Sie „Verbindung bei der Anmeldung wiederherstellen“.
+* **macOS (Finder):**
+  1. Drücken Sie im Finder **`Cmd + K`** (oder Menü *Gehe zu* ➔ *Mit Server verbinden*).
+  2. Adresse `https://runready.cloud/webdav.php/` eintragen und auf „Verbinden“ klicken.
+* **Linux (GNOME / KDE):**
+  1. Im Dateimanager auf „Andere Orte“ gehen und `davs://runready.cloud/webdav.php/` eingeben.
+* **Smartphones (Android / iOS):**
+  1. Verwenden Sie Apps wie *FolderSync*, *Solid Explorer*, *Total Commander* (Android) oder *Documents by Readdle* (iOS).
+
+---
+
+## 7. ⌨️ Tastatur-Kurzbefehle & Gesten
+
+Steuern Sie PureCloud wie eine native Desktop-Anwendung:
+
+| Tastenkombination | Aktion |
+| :--- | :--- |
+| **`Strg + K`** | **Schnellsuche öffnen** (sucht blitzschnell nach Dateinamen & Typen) |
+| **`Strg + C`** | Ausgewählte Datei(en) / Ordner kopieren |
+| **`Strg + X`** | Ausgewählte Datei(en) / Ordner ausschneiden |
+| **`Strg + V`** | Kopierte/Ausgeschnittene Elemente im aktuellen Ordner einfügen |
+| **`Strg + Z`** | Letzte Datei-Aktion rückgängig machen |
+| **`F2`** | Ausgewähltes Element umbenennen |
+| **`Leertaste`** | Schnellvorschau der Datei öffnen / schließen |
+| **`Entf`** | Ausgewählte Datei(en) in den Papierkorb verschieben |
+| **`Esc`** | Geöffneten Dialog, Menü oder Vorschau schließen |
+| **`Strg + S`** *(im Weboffice)* | Sofortiges Zwischenspeichern der Datei nach PureCloud auslösen |
+
+---
+
+## 8. 🕒 Versionierung & Rückgängig-Verlauf
+
+### Datei-Versionierung
+* PureCloud archiviert beim Überschreiben oder Bearbeiten von Dokumenten automatisch bis zu **10 Vorversionen**.
+* Rechtsklick auf eine Datei ➔ **`🕒 Versionen`** zeigt alle vergangenen Stände mit Datum, Dateigröße und Autor. Sie können jeden früheren Stand herunterladen oder mit einem Klick wiederherstellen.
+
+### Selektiver Rückgängig-Verlauf (`↩️`)
+* Jede Datei-Aktion (Verschieben, Kopieren, Löschen, Umbenennen, Ordner anlegen) wird im Rückgängig-Speicher festgehalten.
+* Klick auf das Pfeilsymbol **`↩️`** in der oberen Leiste zeigt eine Liste der letzten Aktionen. Sie können Aktionen chronologisch oder einzeln selektiv rückgängig machen.
+
+---
+
+## 9. ⚙️ Verwaltung & Administrator-Funktionen
+
+Administratoren finden unter **`👤 Profil`** ➔ **`⚙️`** umfangreiche Verwaltungsfunktionen:
+
+* **👥 Benutzerverwaltung:** Neue Benutzer anlegen, Passwörter zurücksetzen, Speicherplatzlimits (Quotas) festlegen.
+* **👪 Gruppen & 📂 Gruppenordner:** Teams bilden und gemeinsame Ordner mit Leserechten zuweisen.
+* **⚙️ Einstellungen:**
+  * Cloud-Name anpassen.
+  * Weboffice ein- oder ausschalten.
+  * Weboffice-Server-URL und JWT-Sicherheitsschlüssel frei konfigurieren.
+  * Aufbewahrungsdauer für den Papierkorb festlegen.
+* **🩺 Selbsttest & Diagnose:** 32 automatisierte Systemprüfungen und E2E-Workflows zur Überprüfung der Servergesundheit.

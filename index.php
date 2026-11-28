@@ -260,6 +260,7 @@ $bootData = [
                             <span class="muted small" id="user-role-badge">user</span>
                         </div>
                     </div>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-open-help" title="Hilfe & Anleitung (F1)">❓</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="btn-logout" title="Abmelden">🚪</button>
                 </div>
             </div>
@@ -303,6 +304,7 @@ $bootData = [
                 </div>
 
                 <div class="view-mode-toggle">
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-open-help-top" title="Hilfe & Anleitung">❓</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="btn-storage-radar" title="Speicherplatz-Radar analysieren">📊</button>
                     <button type="button" class="btn btn-ghost btn-sm active" id="btn-layout-list" title="Listenansicht">☰</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="btn-layout-grid" title="Kachelansicht">⊞</button>
