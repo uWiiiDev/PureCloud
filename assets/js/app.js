@@ -9145,13 +9145,13 @@
 
             openModal('⚙️ Administration', `
                 <div class="tabs">
-                    <button type="button" class="tab-btn ${activeTab === 'adm-users' ? 'active' : ''}" data-adm-tab="adm-users">👥 Benutzer (${users.length})</button>
-                    <button type="button" class="tab-btn ${activeTab === 'adm-groups' ? 'active' : ''}" data-adm-tab="adm-groups">👪 Gruppen (${groups.length})</button>
-                    <button type="button" class="tab-btn ${activeTab === 'adm-group-folders' ? 'active' : ''}" data-adm-tab="adm-group-folders">📂 Gruppenordner (${groupFolders.length})</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-users' ? 'active' : ''}" data-adm-tab="adm-users">👥 Benutzer</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-groups' ? 'active' : ''}" data-adm-tab="adm-groups">👪 Gruppen</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-group-folders' ? 'active' : ''}" data-adm-tab="adm-group-folders">📂 Teamordner</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-settings' ? 'active' : ''}" data-adm-tab="adm-settings">🛠️ System</button>
-                    <button type="button" class="tab-btn ${activeTab === 'adm-audit' ? 'active' : ''}" data-adm-tab="adm-audit">🛡️ Audit & Protokoll</button>
-                    <button type="button" class="tab-btn ${activeTab === 'adm-update' ? 'active' : ''}" data-adm-tab="adm-update">🚀 GitHub Update</button>
-                    <button type="button" class="tab-btn ${activeTab === 'adm-diagnostics' ? 'active' : ''}" data-adm-tab="adm-diagnostics">🩺 Selbsttest</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-audit' ? 'active' : ''}" data-adm-tab="adm-audit">🛡️ Audit</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-update' ? 'active' : ''}" data-adm-tab="adm-update">🚀 Update</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-diagnostics' ? 'active' : ''}" data-adm-tab="adm-diagnostics">🩺 Diagnose</button>
                 </div>
 
                 <div id="adm-users" class="${activeTab === 'adm-users' ? '' : 'hidden'}">
@@ -9523,7 +9523,7 @@
                         </div>
                     </div>
                 </div>
-            `, true);
+            `, 'xl');
 
             const body = $('#modal-body');
             let updateLoaded = false;
