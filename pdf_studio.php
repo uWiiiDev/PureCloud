@@ -45,12 +45,14 @@ if (!PdfStudio::isSupportedFile((string)$file['name'])) {
     die('Dieser Dateityp wird von der PDF-Werkstatt nicht unterstützt.');
 }
 
+$canWrite = in_array($access['permission'] ?? '', ['owner', 'write'], true);
+
 $targetUrl = PdfStudio::buildHandoffUrl(
     $userId,
     (string)$user['username'],
     (string)($user['display_name'] ?? $user['username']),
     $file,
-    (bool)$access['can_write']
+    $canWrite
 );
 
 header('Location: ' . $targetUrl);

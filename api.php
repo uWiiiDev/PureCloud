@@ -252,7 +252,12 @@ try {
         if (!$payload || ($payload['action'] ?? '') !== 'pdf_studio_handoff') {
             jsonResponse(['ok' => false, 'error' => 'Ungültiger oder abgelaufener Token.'], 403);
         }
-        if (empty($payload['can_write'])) {
+        $canWrite = !empty($payload['can_write']);
+        if (!$canWrite) {
+            $access = FileManager::resolveFileAccess($userId, $fileId);
+            $canWrite = in_array($access['permission'] ?? '', ['owner', 'write'], true);
+        }
+        if (!$canWrite) {
             jsonResponse(['ok' => false, 'error' => 'Keine Schreibberechtigung für diese Datei.'], 403);
         }
         $fileId = (int)$payload['file_id'];
