@@ -738,8 +738,12 @@
     function showAuthScreen() {
         state.user = null;
         lastHistoryState = null;
-        $('#app-shell').classList.add('hidden');
-        $('#auth-screen').classList.remove('hidden');
+        $('#app-shell')?.classList.add('hidden');
+        const auth = $('#auth-screen');
+        if (auth) {
+            auth.style.display = '';
+            auth.classList.remove('hidden');
+        }
         $('#setup-card')?.classList.add('hidden');
         $('#twofactor-card')?.classList.add('hidden');
         $('#login-card')?.classList.remove('hidden');

@@ -54,7 +54,7 @@ $bootData = [
     <link rel="stylesheet" href="assets/css/app.css?v=<?= @filemtime(__DIR__ . '/assets/css/app.css') ?: 1 ?>">
     <style>
         /* Kritisches Fallback-CSS: Greift sofort inline, selbst bei blockiertem oder verzögertem externen Stylesheet */
-        .hidden, [hidden] { display: none !important; }
+        .hidden { display: none !important; }
         html, body {
             margin: 0;
             padding: 0;
@@ -83,7 +83,7 @@ $bootData = [
 </head>
 <body>
     <!-- Non-blocking Drag & Drop Indicator Banner -->
-    <div id="drop-overlay" class="drop-overlay hidden" hidden>
+    <div id="drop-overlay" class="drop-overlay hidden">
         <div class="drop-overlay-box">
             <span class="drop-icon">📥</span>
             <span id="drop-target-label">Dateien hier ablegen (oder direkt auf einen Ordner ziehen)</span>
@@ -91,14 +91,14 @@ $bootData = [
     </div>
 
     <!-- Auth / Setup Screen -->
-    <div id="auth-screen" class="auth-body <?= $user ? 'hidden' : '' ?>" <?= $user ? 'style="display:none"' : '' ?>>
+    <div id="auth-screen" class="auth-body <?= $user ? 'hidden' : '' ?>">
         <?php if (!$hasAnyUser): ?>
         <!-- First-Run Admin Setup (Nur im HTML, wenn noch kein Admin existiert) -->
         <div id="setup-card" class="auth-card">
             <div class="auth-logo">☁️</div>
             <h1>Willkommen bei PureCloud</h1>
             <p class="muted">Erstellen Sie das erste Administrator-Konto. Die SQLite-Datenbank wurde bereits automatisch eingerichtet.</p>
-            <div id="setup-error" class="alert alert-error hidden" hidden></div>
+            <div id="setup-error" class="alert alert-error hidden"></div>
             <form id="setup-form">
                 <div class="form-group">
                     <label>Name der Cloud</label>
@@ -125,7 +125,7 @@ $bootData = [
             <div class="auth-logo">☁️</div>
             <h1 id="login-app-title"><?= $appName ?></h1>
             <p class="muted">Melden Sie sich an, um auf Ihre Dateien zuzugreifen.</p>
-            <div id="login-error" class="alert alert-error hidden" hidden></div>
+            <div id="login-error" class="alert alert-error hidden"></div>
             <form id="login-form">
                 <div class="form-group">
                     <label>Benutzername</label>
@@ -152,7 +152,7 @@ $bootData = [
         <?php endif; ?>
 
         <!-- 2FA Verification Card -->
-        <div id="twofactor-card" class="auth-card hidden" hidden>
+        <div id="twofactor-card" class="auth-card hidden">
             <div class="auth-logo">🔐</div>
             <h1>Zwei-Faktor-Prüfung</h1>
             <p class="muted small" id="twofactor-subtitle">Bitte bestätigen Sie Ihre Anmeldung mit dem zweiten Faktor.</p>
