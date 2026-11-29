@@ -390,15 +390,29 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit,
         }
         <?php endif; ?>
 
-        // Drag & Drop Listener for Topbar & Drop Target
+        // Drag & Drop: Fullscreen Drop Zone for Document
         const dropOverlay = document.getElementById('drop-overlay');
         const dropTargetPill = document.getElementById('drop-target-pill');
         const topbar = document.getElementById('office-topbar');
+        let dragCounter = 0;
 
         const activateDropOverlay = (e) => {
             e.preventDefault();
             if (dropOverlay) dropOverlay.style.display = 'flex';
         };
+
+        window.addEventListener('dragenter', (e) => {
+            dragCounter++;
+            activateDropOverlay(e);
+        });
+
+        window.addEventListener('dragleave', (e) => {
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                if (dropOverlay) dropOverlay.style.display = 'none';
+            }
+        });
 
         topbar?.addEventListener('dragenter', activateDropOverlay);
         topbar?.addEventListener('dragover', activateDropOverlay);
@@ -410,14 +424,9 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit,
             if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
         });
 
-        dropOverlay?.addEventListener('dragleave', (e) => {
-            if (e.relatedTarget === null) {
-                dropOverlay.style.display = 'none';
-            }
-        });
-
         dropOverlay?.addEventListener('drop', async (e) => {
             e.preventDefault();
+            dragCounter = 0;
             if (dropOverlay) dropOverlay.style.display = 'none';
 
             const dt = e.dataTransfer;
