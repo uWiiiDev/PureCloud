@@ -190,8 +190,29 @@ try {
             echo 'Ungültiger oder abgelaufener Token.';
             exit;
         }
-        $fileId = (int)$payload['file_id'];
-        $pdo = Database::get();
+        $fileId    = (int)$payload['file_id'];
+        $versionId = (int)($payload['version_id'] ?? 0);
+        $pdo       = Database::get();
+
+        if ($versionId > 0) {
+            $stmt = $pdo->prepare('SELECT v.*, f.name, f.mime_type FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.id = :vid AND v.file_id = :fid LIMIT 1');
+            $stmt->execute([':vid' => $versionId, ':fid' => $fileId]);
+            $ver = $stmt->fetch();
+            if (!$ver) {
+                http_response_code(404);
+                echo 'Version nicht gefunden.';
+                exit;
+            }
+            $filePath = Database::FILES_DIR . '/' . basename($ver['storage_name']);
+            if (!is_file($filePath)) {
+                http_response_code(404);
+                echo 'Physische Datei nicht gefunden.';
+                exit;
+            }
+            FileManager::streamPhysicalFile($filePath, $ver['name'], $ver['mime_type'], false);
+            exit;
+        }
+
         $stmt = $pdo->prepare('SELECT * FROM files WHERE id = :id AND deleted_at IS NULL LIMIT 1');
         $stmt->execute([':id' => $fileId]);
         $file = $stmt->fetch();
@@ -645,6 +666,23 @@ try {
             ]);
 
         case 'thumb':
+            $versionId = (int)($_GET['version_id'] ?? 0);
+            if ($versionId > 0) {
+                $pdo = Database::get();
+                $vStmt = $pdo->prepare('SELECT v.*, f.name, f.mime_type FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.id = :vid LIMIT 1');
+                $vStmt->execute([':vid' => $versionId]);
+                $verRow = $vStmt->fetch();
+                if (!$verRow || !FileManager::resolveFileAccess($userId, (int)$verRow['file_id'])) {
+                    http_response_code(404);
+                    exit;
+                }
+                FileManager::serveThumbnail([
+                    'storage_name' => $verRow['storage_name'],
+                    'mime_type'    => $verRow['mime_type'],
+                    'name'         => $verRow['name'],
+                ]);
+                exit;
+            }
             $fileId = (int)($_GET['id'] ?? 0);
             $access = FileManager::resolveFileAccess($userId, $fileId);
             if (!$access) {
@@ -704,8 +742,14 @@ try {
 
         case 'download_version':
             $versionId = (int)($_GET['version_id'] ?? $input['version_id'] ?? 0);
-            FileManager::downloadFileVersion($userId, $versionId);
+            $inline = !empty($_GET['inline']) || !empty($input['inline']);
+            FileManager::downloadFileVersion($userId, $versionId, $inline);
             exit;
+
+        case 'read_version_text':
+            $versionId = (int)($_GET['version_id'] ?? $input['version_id'] ?? 0);
+            $res = FileManager::readVersionText($userId, $versionId);
+            jsonResponse(['ok' => true, 'data' => $res]);
 
         case 'read_text':
             $fileId = (int)($_GET['id'] ?? 0);
@@ -1282,6 +1326,11 @@ try {
             }
             if (isset($input['trash_auto_purge_days'])) {
                 Database::setSetting('trash_auto_purge_days', (string)max(0, (int)$input['trash_auto_purge_days']));
+            }
+            if (isset($input['max_file_versions'])) {
+                $maxV = max(0, min(100, (int)$input['max_file_versions']));
+                Database::setSetting('max_file_versions', (string)$maxV);
+                FileManager::pruneAllFileVersionsOverLimit($maxV);
             }
             if (isset($input['password_min_length'])) {
                 Database::setSetting('password_min_length', (string)max(6, min(32, (int)$input['password_min_length'])));

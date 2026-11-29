@@ -3722,6 +3722,7 @@
     }
 
     // File Versions Modal
+    // File Versions Modal
     async function openVersionsModal(item) {
         openModal(`🕒 Revisionsverlauf – „${esc(item.name)}“`, `
             <div style="text-align:center;padding:1.5rem" id="versions-loading">
@@ -3751,7 +3752,12 @@
                                 ${data.current_sha ? `· <span title="SHA-256: ${esc(data.current_sha)}">🔒 ${esc(data.current_sha.slice(0, 8))}…</span>` : ''}
                             </div>
                         </div>
-                        <span class="badge" style="background:var(--primary);color:#fff">Aktiv</span>
+                        <div style="display:flex;gap:0.35rem;align-items:center">
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-view-current-file" title="Aktuelle Datei öffnen / ansehen">
+                                👁️ Vorschau
+                            </button>
+                            <span class="badge" style="background:var(--primary);color:#fff">Aktiv</span>
+                        </div>
                     </div>
                 </div>
             `;
@@ -3760,12 +3766,19 @@
                 html += `
                     <p class="muted small" style="text-align:center;padding:1rem 0">
                         Noch keine früheren Versionen vorhanden.<br>
-                        Sobald die Datei überschrieben oder im Editor gespeichert wird, entsteht hier automatisch ein Revisionsverlauf (bis zu 10 Versionen).
+                        ${data.max_versions > 0
+                            ? `Sobald die Datei überschrieben oder im Editor gespeichert wird, entsteht hier automatisch ein Revisionsverlauf (bis zu ${data.max_versions} Versionen).`
+                            : `Die automatische Versionierung ist aktuell in den Admin-Einstellungen deaktiviert.`}
                     </p>
                 `;
             } else {
-                html += `<div style="font-size:0.82rem;font-weight:600;margin-bottom:0.45rem;color:var(--text-muted)">Frühere Versionen (${versions.length}):</div>`;
-                html += `<div style="display:flex;flex-direction:column;gap:0.45rem;max-height:260px;overflow-y:auto">`;
+                html += `
+                    <div style="font-size:0.82rem;font-weight:600;margin-bottom:0.45rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center">
+                        <span>Frühere Versionen (${versions.length}${data.max_versions > 0 ? ` / max. ${data.max_versions}` : ''}):</span>
+                        <span class="small muted">Vor Wiederherstellung ansehen & prüfen</span>
+                    </div>
+                `;
+                html += `<div style="display:flex;flex-direction:column;gap:0.45rem;max-height:280px;overflow-y:auto">`;
                 for (const ver of versions) {
                     html += `
                         <div class="version-list-item">
@@ -3776,7 +3789,10 @@
                                     ${ver.sha256 ? `· <span title="SHA-256: ${esc(ver.sha256)}">🔒 ${esc(ver.sha256.slice(0, 8))}…</span>` : ''}
                                 </div>
                             </div>
-                            <div style="display:flex;gap:0.35rem">
+                            <div style="display:flex;gap:0.35rem;align-items:center">
+                                <button type="button" class="btn btn-ghost btn-sm" data-view-ver="${ver.id}" title="Diese Version öffnen und Vorschau ansehen">
+                                    👁️ Vorschau
+                                </button>
                                 <a href="api.php?action=download_version&version_id=${ver.id}" class="btn btn-ghost btn-sm" title="Version herunterladen" download>
                                     ⬇️
                                 </a>
@@ -3794,6 +3810,20 @@
             }
 
             content.innerHTML = html;
+
+            $('#btn-view-current-file', content)?.addEventListener('click', () => {
+                openFileModal(item);
+            });
+
+            $$('[data-view-ver]', content).forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const vid = Number(btn.dataset.viewVer);
+                    const targetVer = versions.find(v => Number(v.id) === vid);
+                    if (targetVer) {
+                        openVersionPreviewModal(item, targetVer, data);
+                    }
+                });
+            });
 
             $$('[data-restore-ver]', content).forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -3829,6 +3859,246 @@
             toast(err.message, 'error');
             closeModal();
         }
+    }
+
+    // Helper: Determine file category
+    function getFileCategory(name, mime = '') {
+        if (mime.startsWith('image/')) return 'image';
+        if (mime.startsWith('video/')) return 'video';
+        if (mime.startsWith('audio/')) return 'audio';
+        if (mime === 'application/pdf') return 'pdf';
+        const ext = (name || '').split('.').pop().toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) return 'image';
+        if (['mp4', 'webm', 'mov', 'mkv', 'ogv', 'm4v'].includes(ext)) return 'video';
+        if (['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'opus'].includes(ext)) return 'audio';
+        if (ext === 'pdf') return 'pdf';
+        if (['txt', 'md', 'csv', 'json', 'xml', 'html', 'css', 'js', 'ts', 'php', 'py', 'sh', 'sql', 'ini', 'yaml', 'yml', 'log'].includes(ext) || mime.startsWith('text/')) return 'text';
+        return 'other';
+    }
+
+    // Version Preview Modal (Opens file versions directly with preview / editor)
+    async function openVersionPreviewModal(item, ver, versionsData = {}) {
+        // Office documents: open in OnlyOffice Weboffice in view mode
+        if (isOfficeFile(item.name)) {
+            window.open(`office.php?id=${item.id}&version_id=${ver.id}`, '_blank');
+            return;
+        }
+
+        const category = item.category || versionsData.category || getFileCategory(item.name, item.mime_type || versionsData.mime_type);
+        const streamUrl = `api.php?action=download_version&version_id=${ver.id}&inline=1`;
+        const dateStr = (ver.created_at || '').replace('T', ' ').slice(0, 16);
+        const titleText = `👁️ Vorschau: „${esc(item.name)}“ (Version ${ver.version_num})`;
+
+        let bodyHtml = '';
+
+        if (category === 'image') {
+            bodyHtml = `
+                <div class="preview-media-wrap gallery-zoom-container" id="ver-gallery-wrap">
+                    <div class="gallery-stage" id="ver-gallery-stage">
+                        <img src="${streamUrl}" alt="${esc(item.name)} v${ver.version_num}" id="ver-current-img" draggable="false">
+                    </div>
+                    <div class="gallery-zoom-toolbar" id="ver-zoom-toolbar">
+                        <button type="button" class="gallery-zoom-btn" id="btn-ver-zoom-out" title="Verkleinern (− / Mausrad)">−</button>
+                        <span class="gallery-zoom-label" id="btn-ver-zoom-label" title="Zoom-Stufe">100%</span>
+                        <button type="button" class="gallery-zoom-btn" id="btn-ver-zoom-in" title="Vergrößern (+ / Mausrad)">+</button>
+                        <button type="button" class="gallery-zoom-btn" id="btn-ver-zoom-reset" title="Zurücksetzen (100% / Doppelklick)">↺</button>
+                    </div>
+                </div>
+            `;
+        } else if (category === 'pdf') {
+            bodyHtml = `
+                <div style="width:100%;height:68vh;border-radius:6px;overflow:hidden;border:1px solid var(--border)">
+                    <iframe src="${streamUrl}" style="width:100%;height:100%;border:none"></iframe>
+                </div>
+            `;
+        } else if (category === 'video') {
+            bodyHtml = `
+                <div class="preview-media-wrap" style="text-align:center">
+                    <video controls autoplay src="${streamUrl}" style="max-width:100%;max-height:65vh;border-radius:6px"></video>
+                </div>
+            `;
+        } else if (category === 'audio') {
+            bodyHtml = `
+                <div style="padding:2.5rem 1rem;text-align:center">
+                    <div style="font-size:3rem;margin-bottom:1rem">🎵</div>
+                    <audio controls autoplay src="${streamUrl}" style="width:100%;max-width:420px"></audio>
+                </div>
+            `;
+        } else if (category === 'text') {
+            bodyHtml = `
+                <div style="text-align:center;padding:1.5rem" id="ver-text-loading">
+                    <span class="spinner"></span> Lade Textinhalt von Version ${ver.version_num}…
+                </div>
+                <pre id="ver-text-content" class="hidden" style="max-height:60vh;overflow:auto;background:var(--bg);color:var(--text);padding:1rem;border-radius:6px;border:1px solid var(--border);font-family:monospace;white-space:pre-wrap;font-size:0.86rem;line-height:1.45;user-select:text;"></pre>
+            `;
+        } else {
+            bodyHtml = `
+                <div class="empty-state" style="padding:2.5rem 1rem">
+                    <div class="empty-state-icon">📄</div>
+                    <p style="font-weight:600;margin:0.5rem 0 0.2rem">Direkte Vorschau für dieses Dateiformat nicht im Browser darstellbar.</p>
+                    <p class="muted small">${esc(ver.name || item.name)} · ${formatBytes(ver.size_bytes)}</p>
+                </div>
+            `;
+        }
+
+        const footerHtml = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);flex-wrap:wrap;gap:0.5rem">
+                <div class="muted small">
+                    📅 Version ${ver.version_num} vom ${esc(dateStr)} · 📦 ${formatBytes(ver.size_bytes)}
+                </div>
+                <div style="display:flex;gap:0.4rem;align-items:center">
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-ver-back-to-list">
+                        ← Revisionsverlauf
+                    </button>
+                    <a href="api.php?action=download_version&version_id=${ver.id}" class="btn btn-ghost btn-sm" download title="Diese Version herunterladen">
+                        ⬇️ Herunterladen
+                    </a>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-ver-do-restore">
+                        ♻️ Diese Version wiederherstellen
+                    </button>
+                </div>
+            </div>
+        `;
+
+        openModal(titleText, bodyHtml + footerHtml);
+
+        $('#btn-ver-back-to-list')?.addEventListener('click', () => {
+            openVersionsModal(item);
+        });
+
+        $('#btn-ver-do-restore')?.addEventListener('click', async () => {
+            if (!confirm(`Möchten Sie Version ${ver.version_num} wirklich wiederherstellen? Die aktuelle Datei wird als neue Vorversion gesichert.`)) return;
+            try {
+                await apiPost('restore_version', { version_id: Number(ver.id) });
+                closeModal();
+                toast(`Version ${ver.version_num} erfolgreich wiederhergestellt.`);
+                loadCurrentView();
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+        });
+
+        if (category === 'text') {
+            try {
+                const textRes = await apiGet({ action: 'read_version_text', version_id: ver.id });
+                const loadingEl = $('#ver-text-loading');
+                const contentEl = $('#ver-text-content');
+                if (loadingEl) loadingEl.classList.add('hidden');
+                if (contentEl) {
+                    contentEl.textContent = textRes.data.content;
+                    contentEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                const loadingEl = $('#ver-text-loading');
+                if (loadingEl) loadingEl.innerHTML = `<span class="text-danger">Fehler beim Laden: ${esc(err.message)}</span>`;
+            }
+        }
+
+        if (category === 'image') {
+            setupVersionImageZoom();
+        }
+    }
+
+    function setupVersionImageZoom() {
+        const wrapEl = document.getElementById('ver-gallery-wrap');
+        const stageEl = document.getElementById('ver-gallery-stage');
+        const imgEl = document.getElementById('ver-current-img');
+        const zoomLabel = document.getElementById('btn-ver-zoom-label');
+        if (!wrapEl || !stageEl || !imgEl) return;
+
+        let scale = 1;
+        let translateX = 0;
+        let translateY = 0;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let initialTx = 0;
+        let initialTy = 0;
+
+        const clamp = () => {
+            if (scale <= 1) {
+                translateX = 0;
+                translateY = 0;
+                return;
+            }
+            const stageW = stageEl.clientWidth || wrapEl.clientWidth;
+            const stageH = stageEl.clientHeight || wrapEl.clientHeight;
+            const maxTx = Math.max(0, (stageW * (scale - 1)) / 2);
+            const maxTy = Math.max(0, (stageH * (scale - 1)) / 2);
+            translateX = Math.min(maxTx, Math.max(-maxTx, translateX));
+            translateY = Math.min(maxTy, Math.max(-maxTy, translateY));
+        };
+
+        const renderTransform = (animate = false) => {
+            imgEl.style.transition = animate ? 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
+            imgEl.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+            if (scale > 1) {
+                imgEl.style.cursor = isDragging ? 'grabbing' : 'grab';
+            } else {
+                imgEl.style.cursor = 'zoom-in';
+            }
+            if (zoomLabel) zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+        };
+
+        const setZoom = (newScale, animate = true) => {
+            scale = Math.min(5, Math.max(1, Math.round(newScale * 10) / 10));
+            clamp();
+            renderTransform(animate);
+        };
+
+        document.getElementById('btn-ver-zoom-in')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setZoom(scale + 0.35);
+        });
+        document.getElementById('btn-ver-zoom-out')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setZoom(scale - 0.35);
+        });
+        document.getElementById('btn-ver-zoom-reset')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setZoom(1);
+        });
+
+        wrapEl.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const step = e.deltaY < 0 ? 0.25 : -0.25;
+            setZoom(scale + step);
+        }, { passive: false });
+
+        imgEl.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            if (scale > 1.05) setZoom(1);
+            else setZoom(2.5);
+        });
+
+        imgEl.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || scale <= 1) return;
+            e.preventDefault();
+            isDragging = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            initialTx = translateX;
+            initialTy = translateY;
+            renderTransform(false);
+        });
+
+        const onMouseMove = (e) => {
+            if (!isDragging) return;
+            translateX = initialTx + (e.clientX - dragStartX);
+            translateY = initialTy + (e.clientY - dragStartY);
+            clamp();
+            renderTransform(false);
+        };
+
+        const onMouseUp = () => {
+            if (isDragging) {
+                isDragging = false;
+                renderTransform(true);
+            }
+        };
+
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
     }
 
     // Create Office & Text File Modals
@@ -9608,6 +9878,11 @@
                             <input type="number" name="trash_auto_purge_days" class="input" value="${esc(settings.trash_auto_purge_days ?? '30')}" min="0">
                             <div class="small muted" style="margin-top:0.25rem">Dateien im Papierkorb, die älter als diese Anzahl an Tagen sind, werden automatisch endgültig gelöscht.</div>
                         </div>
+                        <div class="form-group" style="margin-bottom:0.85rem">
+                            <label class="small muted">Maximale Anzahl Vorversionen pro Datei (0 = deaktiviert)</label>
+                            <input type="number" name="max_file_versions" class="input" value="${esc(settings.max_file_versions ?? '10')}" min="0" max="100">
+                            <div class="small muted" style="margin-top:0.25rem">Legt fest, wie viele ältere Versionen bei Änderungen an einer Datei maximal aufbewahrt werden (Standard: 10). Bei 0 wird die Versionshistorie deaktiviert. Beim Absenken werden überzählige ältere Versionen automatisch bereinigt.</div>
+                        </div>
 
                         <div style="border:1px solid var(--border);border-radius:10px;padding:0.9rem;margin-bottom:1rem;background:var(--bg)">
                             <h4 style="margin:0 0 0.5rem;display:flex;align-items:center;gap:0.4rem">
@@ -10489,6 +10764,7 @@
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
+                        max_file_versions: Number(fd.get('max_file_versions') ?? 10),
                         password_min_length: fd.get('password_min_length') || '8',
                         password_max_age_days: Number(fd.get('password_max_age_days') || 0),
                         password_require_mixed: fd.get('password_require_mixed') === '1',

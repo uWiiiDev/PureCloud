@@ -108,14 +108,15 @@ class OnlyOffice
         return "$proto://$host";
     }
 
-    public static function createActionToken(int $fileId, int $userId, string $actionType, int $ttl = 86400): string
+    public static function createActionToken(int $fileId, int $userId, string $actionType, int $ttl = 86400, int $versionId = 0): string
     {
         $secret = self::getJwtSecret();
         $payload = [
-            'file_id' => $fileId,
-            'user_id' => $userId,
-            'action'  => $actionType,
-            'exp'     => time() + $ttl,
+            'file_id'    => $fileId,
+            'user_id'    => $userId,
+            'action'     => $actionType,
+            'version_id' => $versionId,
+            'exp'        => time() + $ttl,
         ];
         return self::encodeJwt($payload, $secret);
     }
@@ -136,7 +137,7 @@ class OnlyOffice
         return $payload;
     }
 
-    public static function buildEditorConfig(int $userId, string $userName, array $file, bool $canEdit): array
+    public static function buildEditorConfig(int $userId, string $userName, array $file, bool $canEdit, ?array $version = null): array
     {
         $secret    = self::getJwtSecret();
         $officeUrl = self::getOfficeUrl();
@@ -146,17 +147,26 @@ class OnlyOffice
         $fileName  = (string)$file['name'];
         $ext       = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         $docType   = self::getDocumentType($fileName);
-        $editable  = $canEdit && self::isEditable($fileName);
+
+        $isVersion = !empty($version);
+        $versionId = $isVersion ? (int)$version['id'] : 0;
+        $editable  = !$isVersion && $canEdit && self::isEditable($fileName);
 
         // Download token & Callback token
-        $dlToken   = self::createActionToken($fileId, $userId, 'office_download');
+        $dlToken   = self::createActionToken($fileId, $userId, 'office_download', 86400, $versionId);
         $cbToken   = self::createActionToken($fileId, $userId, 'office_callback');
 
         $downloadUrl = $baseUrl . '/api.php?action=office_download&token=' . urlencode($dlToken);
         $callbackUrl = $baseUrl . '/api.php?action=office_callback&token=' . urlencode($cbToken);
 
         // Key must change whenever the document changes (alphanumeric, max 128 chars)
-        $docKey = substr(hash('sha256', $fileId . '_' . ($file['updated_at'] ?? '') . '_' . ($file['storage_name'] ?? '') . '_' . ($file['size_bytes'] ?? 0)), 0, 32);
+        $docKey = $isVersion
+            ? substr(hash('sha256', $fileId . '_ver_' . $version['id'] . '_' . ($version['sha256'] ?? '') . '_' . ($version['size_bytes'] ?? 0)), 0, 32)
+            : substr(hash('sha256', $fileId . '_' . ($file['updated_at'] ?? '') . '_' . ($file['storage_name'] ?? '') . '_' . ($file['size_bytes'] ?? 0)), 0, 32);
+
+        $title = $isVersion
+            ? pathinfo($fileName, PATHINFO_FILENAME) . ' (Version ' . $version['version_num'] . ').' . $ext
+            : $fileName;
 
         $config = [
             'document' => [

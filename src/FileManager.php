@@ -2266,6 +2266,13 @@ class FileManager
             return;
         }
 
+        $maxVersions = (int)Database::getSetting('max_file_versions', '10');
+        if ($maxVersions <= 0) {
+            // Versionierung ist deaktiviert: alte physische Datei direkt freigeben
+            self::unlinkPhysicalFile($oldStorageName);
+            return;
+        }
+
         $pdo = Database::get();
         $vStmt = $pdo->prepare('SELECT COALESCE(MAX(version_num), 0) + 1 FROM file_versions WHERE file_id = :fid');
         $vStmt->execute([':fid' => $fileId]);
@@ -2283,17 +2290,58 @@ class FileManager
             ':sha'   => $oldSha,
         ]);
 
-        // Keep at most 10 past versions per file
+        // Keep at most $maxVersions past versions per file
         $cntStmt = $pdo->prepare('SELECT id, storage_name FROM file_versions WHERE file_id = :fid ORDER BY version_num ASC');
         $cntStmt->execute([':fid' => $fileId]);
         $allVers = $cntStmt->fetchAll();
-        if (count($allVers) > 10) {
-            $toDelete = array_slice($allVers, 0, count($allVers) - 10);
+        if (count($allVers) > $maxVersions) {
+            $toDelete = array_slice($allVers, 0, count($allVers) - $maxVersions);
             foreach ($toDelete as $oldV) {
                 self::unlinkPhysicalFile($oldV['storage_name']);
                 $pdo->prepare('DELETE FROM file_versions WHERE id = :id')->execute([':id' => $oldV['id']]);
             }
         }
+    }
+
+    public static function pruneAllFileVersionsOverLimit(int $limit): int
+    {
+        $pdo = Database::get();
+        $pruned = 0;
+        if ($limit <= 0) {
+            $stmt = $pdo->query('SELECT id, storage_name FROM file_versions');
+            $all = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($all as $v) {
+                self::unlinkPhysicalFile($v['storage_name']);
+                $pdo->prepare('DELETE FROM file_versions WHERE id = :id')->execute([':id' => $v['id']]);
+                $pruned++;
+            }
+            return $pruned;
+        }
+
+        $stmt = $pdo->query('
+            SELECT file_id, COUNT(*) as cnt
+            FROM file_versions
+            GROUP BY file_id
+            HAVING cnt > ' . (int)$limit . '
+        ');
+        $filesToPrune = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($filesToPrune as $f) {
+            $fid = (int)$f['file_id'];
+            $vStmt = $pdo->prepare('SELECT id, storage_name FROM file_versions WHERE file_id = :fid ORDER BY version_num ASC');
+            $vStmt->execute([':fid' => $fid]);
+            $vers = $vStmt->fetchAll(PDO::FETCH_ASSOC);
+            $excess = count($vers) - $limit;
+            if ($excess > 0) {
+                $toDelete = array_slice($vers, 0, $excess);
+                foreach ($toDelete as $oldV) {
+                    self::unlinkPhysicalFile($oldV['storage_name']);
+                    $pdo->prepare('DELETE FROM file_versions WHERE id = :id')->execute([':id' => $oldV['id']]);
+                    $pruned++;
+                }
+            }
+        }
+        return $pruned;
     }
 
     public static function purgeFileVersions(PDO $pdo, int $fileId): void
@@ -2324,17 +2372,23 @@ class FileManager
         $stmt->execute([':fid' => $fileId]);
         $versions = $stmt->fetchAll();
 
+        $category = self::categorizeFile($file['name'], $file['mime_type'] ?? '');
+        $maxVersions = (int)Database::getSetting('max_file_versions', '10');
+
         return [
             'file_id'      => $fileId,
             'name'         => $file['name'],
+            'category'     => $category,
+            'mime_type'    => $file['mime_type'] ?? '',
             'current_size' => (int)$file['size_bytes'],
             'current_date' => $file['updated_at'],
             'current_sha'  => $file['sha256'] ?? '',
+            'max_versions' => $maxVersions,
             'versions'     => $versions,
         ];
     }
 
-    public static function downloadFileVersion(int $userId, int $versionId): void
+    public static function downloadFileVersion(int $userId, int $versionId, bool $inline = false): void
     {
         $pdo = Database::get();
         $stmt = $pdo->prepare('SELECT v.*, f.name, f.owner_id, f.is_encrypted, f.mime_type FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.id = :vid LIMIT 1');
@@ -2361,12 +2415,62 @@ class FileManager
         $baseName = pathinfo($ver['name'], PATHINFO_FILENAME);
         $dlName = $baseName . '_v' . $ver['version_num'] . ($ext !== '' ? '.' . $ext : '');
 
-        header('Content-Type: ' . ($ver['mime_type'] ?: 'application/octet-stream'));
-        header('Content-Disposition: attachment; filename="' . rawurlencode($dlName) . '"; filename*=UTF-8\'\'' . rawurlencode($dlName));
+        $mime = $ver['mime_type'] ?? '';
+        if (empty($mime) || $mime === 'application/octet-stream') {
+            $detected = mime_content_type($path);
+            if ($detected) {
+                $mime = $detected;
+            }
+        }
+
+        $disposition = $inline ? 'inline' : 'attachment';
+
+        header('Content-Type: ' . ($mime ?: 'application/octet-stream'));
+        header('Content-Disposition: ' . $disposition . '; filename="' . rawurlencode($dlName) . '"; filename*=UTF-8\'\'' . rawurlencode($dlName));
         header('Content-Length: ' . (string)filesize($path));
         header('Cache-Control: private, no-transform, no-store, must-revalidate');
         readfile($path);
         exit;
+    }
+
+    public static function readVersionText(int $userId, int $versionId): array
+    {
+        $pdo = Database::get();
+        $stmt = $pdo->prepare('SELECT v.*, f.name, f.owner_id, f.is_encrypted, f.mime_type FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.id = :vid LIMIT 1');
+        $stmt->execute([':vid' => $versionId]);
+        $ver = $stmt->fetch();
+        if (!$ver) {
+            throw new RuntimeException('Version nicht gefunden.');
+        }
+
+        $access = self::resolveFileAccess($userId, (int)$ver['file_id']);
+        if (!$access) {
+            throw new RuntimeException('Keine Berechtigung.');
+        }
+
+        $path = Database::FILES_DIR . '/' . basename($ver['storage_name']);
+        if (!is_file($path)) {
+            throw new RuntimeException('Datei nicht auf dem Speicher gefunden.');
+        }
+
+        if (filesize($path) > 2 * 1024 * 1024) {
+            throw new RuntimeException('Datei ist zu groß für den Text-Betrachter (max. 2 MB).');
+        }
+
+        $content = (string)file_get_contents($path);
+        if ($content !== '' && function_exists('mb_check_encoding') && !mb_check_encoding($content, 'UTF-8')) {
+            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252, ISO-8859-1, UTF-8');
+        }
+
+        return [
+            'id'          => (int)$ver['id'],
+            'file_id'     => (int)$ver['file_id'],
+            'name'        => (string)$ver['name'],
+            'version_num' => (int)$ver['version_num'],
+            'size_bytes'  => (int)$ver['size_bytes'],
+            'created_at'  => (string)$ver['created_at'],
+            'content'     => $content,
+        ];
     }
 
     public static function restoreFileVersion(int $userId, int $versionId): array

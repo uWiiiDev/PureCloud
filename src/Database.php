@@ -403,6 +403,7 @@ class Database
             'pdf_studio_url'        => '/pdf-werkstatt/',
             'photo_studio_enabled'  => '1',
             'photo_studio_url'      => '/photowerkstatt/',
+            'max_file_versions'        => '10',
             'trash_retention_days'     => '30',
             'default_quota_mb'         => '5120',
             'password_min_length'      => '8',

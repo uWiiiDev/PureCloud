@@ -88,7 +88,21 @@ if (!OnlyOffice::isSupportedFile((string)$file['name'])) {
     die('Dieser Dateityp wird vom Weboffice nicht unterstützt.');
 }
 
-$editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit);
+$versionId = isset($_GET['version_id']) ? (int)$_GET['version_id'] : 0;
+$version = null;
+if ($versionId > 0) {
+    $pdo = Database::get();
+    $vStmt = $pdo->prepare('SELECT * FROM file_versions WHERE id = :vid AND file_id = :fid LIMIT 1');
+    $vStmt->execute([':vid' => $versionId, ':fid' => (int)$file['id']]);
+    $version = $vStmt->fetch();
+    if (!$version) {
+        http_response_code(404);
+        die('Gewünschte Dateiversion nicht gefunden.');
+    }
+    $canEdit = false;
+}
+
+$editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit, $version);
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -165,14 +179,24 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
             </a>
             <span style="color:#475569;">|</span>
             <span style="font-weight:600;color:#f8fafc;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= htmlspecialchars($file['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+            <?php if ($version !== null): ?>
+                <span style="background:#f59e0b;color:#0f172a;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:0.3px;">VORVERSION <?= (int)$version['version_num'] ?></span>
+                <span style="font-size:12px;color:#94a3b8;">(<?= htmlspecialchars(substr(str_replace('T', ' ', (string)$version['created_at']), 0, 16), ENT_QUOTES, 'UTF-8') ?> — Schreibgeschützt)</span>
+            <?php endif; ?>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
-            <button type="button" id="btn-insert-cloud-image" style="background:#2563eb;color:#ffffff;border:none;padding:5px 14px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background 0.15s ease;" title="Bilder aus PureCloud auswählen und einfügen">
-                <span>🖼️ Bild aus PureCloud einfügen</span>
-            </button>
-            <div id="drop-target-pill" style="border:2px dashed #64748b;border-radius:6px;padding:3px 12px;font-size:11.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;background:rgba(255,255,255,0.03);" title="Ziehen Sie ein Bild oder Dokument hierher">
-                <span>📥 Bild / Dokument hier ablegen</span>
-            </div>
+            <?php if ($version !== null): ?>
+                <button type="button" id="btn-restore-office-version" style="background:#10b981;color:#ffffff;border:none;padding:5px 14px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background 0.15s ease;" title="Diese ältere Version als aktuelle Datei wiederherstellen">
+                    <span>♻️ Diese Version wiederherstellen</span>
+                </button>
+            <?php else: ?>
+                <button type="button" id="btn-insert-cloud-image" style="background:#2563eb;color:#ffffff;border:none;padding:5px 14px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background 0.15s ease;" title="Bilder aus PureCloud auswählen und einfügen">
+                    <span>🖼️ Bild aus PureCloud einfügen</span>
+                </button>
+                <div id="drop-target-pill" style="border:2px dashed #64748b;border-radius:6px;padding:3px 12px;font-size:11.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;background:rgba(255,255,255,0.03);" title="Ziehen Sie ein Bild oder Dokument hierher">
+                    <span>📥 Bild / Dokument hier ablegen</span>
+                </div>
+            <?php endif; ?>
         </div>
     </header>
 
@@ -337,6 +361,34 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
         });
         if (btnClosePicker) btnClosePicker.addEventListener('click', () => { pickerModal.style.display = 'none'; });
         if (btnCancelPicker) btnCancelPicker.addEventListener('click', () => { pickerModal.style.display = 'none'; });
+
+        <?php if ($version !== null): ?>
+        const btnRestoreOfficeVersion = document.getElementById('btn-restore-office-version');
+        if (btnRestoreOfficeVersion) {
+            btnRestoreOfficeVersion.addEventListener('click', async () => {
+                if (!confirm('Möchten Sie Version <?= (int)$version["version_num"] ?> wirklich wiederherstellen? Die aktuelle Datei wird als neue Vorversion archiviert.')) return;
+                try {
+                    showOfficeToast('Stelle Version wieder her…', '⏳');
+                    const resp = await fetch('api.php?action=restore_version', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ version_id: <?= (int)$version["id"] ?> })
+                    });
+                    const data = await resp.json();
+                    if (data.ok) {
+                        showOfficeToast('Version wiederhergestellt! Lade Dokument…', '✅');
+                        setTimeout(() => {
+                            window.location.href = 'office.php?id=<?= (int)$file["id"] ?>';
+                        }, 800);
+                    } else {
+                        showOfficeToast(data.error || 'Fehler beim Wiederherstellen.', '❌');
+                    }
+                } catch (err) {
+                    showOfficeToast('Fehler: ' + err.message, '❌');
+                }
+            });
+        }
+        <?php endif; ?>
 
         // Drag & Drop Listener for Topbar & Drop Target
         const dropOverlay = document.getElementById('drop-overlay');
