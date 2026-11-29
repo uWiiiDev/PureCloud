@@ -615,13 +615,26 @@ try {
         case 'office_list_images':
             $pdo = Database::get();
             $stmt = $pdo->prepare("
-                SELECT id, name, size_bytes, mime_type, storage_name, updated_at
-                FROM files
-                WHERE owner_id = :uid
-                  AND deleted_at IS NULL
-                  AND (category = 'image' OR mime_type LIKE 'image/%')
-                  AND is_encrypted = 0
-                ORDER BY updated_at DESC
+                SELECT DISTINCT f.id, f.name, f.size_bytes, f.mime_type, f.storage_name, f.updated_at
+                FROM files f
+                LEFT JOIN user_shares us ON us.item_type = 'file' AND us.item_id = f.id AND us.target_user_id = :uid
+                LEFT JOIN group_shares gs ON gs.item_type = 'file' AND gs.item_id = f.id AND gs.target_group_id IN (
+                    SELECT group_id FROM group_members WHERE user_id = :uid
+                )
+                WHERE (f.owner_id = :uid OR us.id IS NOT NULL OR gs.id IS NOT NULL)
+                  AND f.deleted_at IS NULL
+                  AND f.is_encrypted = 0
+                  AND (
+                      f.mime_type LIKE 'image/%'
+                      OR f.name LIKE '%.png'
+                      OR f.name LIKE '%.jpg'
+                      OR f.name LIKE '%.jpeg'
+                      OR f.name LIKE '%.webp'
+                      OR f.name LIKE '%.gif'
+                      OR f.name LIKE '%.bmp'
+                      OR f.name LIKE '%.svg'
+                  )
+                ORDER BY f.updated_at DESC
                 LIMIT 100
             ");
             $stmt->execute([':uid' => $userId]);
