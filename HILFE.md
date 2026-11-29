@@ -63,6 +63,7 @@ Mit dem integrierten Weboffice (OnlyOffice) können Sie Office-Dokumente direkt 
 
 ### Integrierte Werkzeuge
 * **Bilder & Multimedia (Fotogalerie / Lightbox mit Zoom & Pan):** Schnelle Bildanzeige, Video-/Audio-Streaming und PDF-Vorschau. In der Bildansicht können Sie mit den Pfeiltasten (**`←`** / **`→`**), den Bildschirmpfeilen oder per Wischgeste auf dem Smartphone unterbrechungsfrei durch alle Fotos des Ordners blättern (`Bild X von Y`). Mit dem **Mausrad**, den Tasten **`+`** / **`-`** oder der Schwebetoolbar können Sie Bilder stufenlos bis 500 % vergrößern und per Klick & Ziehen frei verschieben. Ein **Doppelklick** schaltet schnell zwischen Normalgröße und Detailzoom (2,5×) um.
+* **📸 Photo-Werkstatt Integration:** Bearbeiten Sie Fotos direkt aus PureCloud (über das Kontextmenü oder die Bildvorschau) in der vollwertigen Desktop-Bildbearbeitungssuite im Browser. Beinhaltet KI-Personenfreistellung, DSGVO-Gesichts- & Kennzeichenzensur, KI-Objektentfernung (Inpainting), Dokumenten-Entzerrung, Retusche und Filter. Ein Klick auf *„In PureCloud speichern“* aktualisiert das Foto nahtlos inklusive automatischer Revisionsversionierung.
 * **🎵 Musik- & Audioplayer (Ordner-Playlist):** Starten Sie eine Audiodatei (`.mp3`, `.wav`, `.flac`, `.ogg`, `.m4a`), öffnet sich der dezente Miniplayer unten rechts. Er spielt automatisch alle weiteren Audiodateien des aktuellen Ordners nacheinander ab (`Titel X / Y`) und bietet Schaltflächen zum Vor- und Zurückspringen (`⏮` / `⏭`).
 * **🔔 Benachrichtigungen bei Uploads:** Sobald Gäste über einen Freigabelink Dateien in einen digitalen Briefkasten hochladen, informiert Sie das Glockensymbol in der oberen Leiste. Ein Klick führt direkt in den Zielordner.
 * **ZIP-Dateien:** Archive direkt im Browser öffnen, ansehen oder serverseitig entpacken.
@@ -192,7 +193,7 @@ Administratoren finden unter **`👤 Profil`** ➔ **`⚙️`** umfangreiche Ver
 * **👪 Gruppen & 📂 Gruppenordner:** Teams bilden und gemeinsame Ordner mit Leserechten zuweisen.
 * **⚙️ Einstellungen:**
   * Cloud-Name anpassen.
-  * Weboffice & PDF-Werkstatt ein- oder ausschalten und URLs frei konfigurieren.
+  * Weboffice, PDF-Werkstatt & Photo-Werkstatt ein- oder ausschalten und URLs frei konfigurieren.
   * Aufbewahrungsdauer für den Papierkorb und Passwortrichtlinien festlegen.
   * **📦 1-Klick Disaster-Recovery Backup:** Erstellt per Knopfdruck einen konsistenten SQLite-Snapshot samt Konfiguration als ZIP-Archiv zum Download.
 * **🛡️ Audit & Protokoll:** Revisionssichere Aufzeichnung aller sicherheitsrelevanten Vorgänge (Anmeldungen, Sperren, Admin-Eingriffe, Freigaben) inklusive Filterung und CSV-Export für Audits (ISO 27001 / BSI IT-Grundschutz).

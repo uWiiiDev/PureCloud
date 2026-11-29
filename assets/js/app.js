@@ -1413,6 +1413,7 @@
             if (res.settings) {
                 state.onlyofficeEnabled = Boolean(res.settings.onlyoffice_enabled);
                 state.pdfStudioEnabled = Boolean(res.settings.pdf_studio_enabled);
+                state.photoStudioEnabled = Boolean(res.settings.photo_studio_enabled);
             }
             state.permission = data.permission || 'owner';
             state.isGroupTree = Boolean(data.is_group_tree);
@@ -2395,6 +2396,14 @@
                 `;
             }
 
+            if (!isFolder && isPhotoStudioFile(item.name) && !item.is_encrypted) {
+                itemsHtml += `
+                    <button type="button" class="dropdown-item" data-ctx-act="photostudio">
+                        📸 In Photo-Werkstatt bearbeiten
+                    </button>
+                `;
+            }
+
             // Open location if in search or if item has folder_path
             if (item.folder_path || (state.search && state.search.trim() !== '')) {
                 itemsHtml += `
@@ -3221,6 +3230,10 @@
 
             case 'pdfstudio':
                 openPdfStudio(item);
+                break;
+
+            case 'photostudio':
+                openPhotoStudio(item);
                 break;
 
             case 'download':
@@ -4162,6 +4175,17 @@
         window.open(`pdf_studio.php?id=${file.id}`, '_blank', 'noopener,noreferrer');
     }
 
+    function isPhotoStudioFile(fileName) {
+        if (!fileName) return false;
+        if (state.photoStudioEnabled === false) return false;
+        const ext = fileName.split('.').pop().toLowerCase();
+        return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'tiff', 'tif', 'avif', 'cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2', 'pef'].includes(ext);
+    }
+
+    function openPhotoStudio(file) {
+        window.open(`photo_studio.php?id=${file.id}`, '_blank', 'noopener,noreferrer');
+    }
+
     function openCreateOfficeModal(type, targetFolderId) {
         const titleMap = {
             docx: 'Neues Word-Dokument',
@@ -4313,6 +4337,7 @@
                 <div style="display:flex;gap:0.35rem;align-items:center">
                     ${(!file.is_encrypted && (file.category === 'image' || file.category === 'pdf')) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-ocr">🔍 Text erkennen (OCR)</button>` : ''}
                     ${(!file.is_encrypted && file.category === 'image' && ['owner', 'write'].includes(state.permission)) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-optimize">🗜️ Optimieren</button>` : ''}
+                    ${(!file.is_encrypted && (file.category === 'image' || isPhotoStudioFile(file.name)) && state.photoStudioEnabled) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-photo-studio" title="In der Photo-Werkstatt bearbeiten (Freistellen, Retusche, Zensur, Filter)">📸 Photo-Werkstatt</button>` : ''}
                     ${(file.category === 'image') ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-exif">🧭 EXIF</button>` : ''}
                     ${(!file.is_encrypted && file.category === 'pdf' && ['owner', 'write'].includes(state.permission)) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-sign">✍️ Signieren</button>` : ''}
                     ${(!file.is_encrypted && file.category === 'pdf' && state.pdfStudioEnabled) ? `<button type="button" class="btn btn-ghost btn-sm" id="modal-btn-pdf-studio" title="In der PDF-Werkstatt bearbeiten (Vollbild)">📑 PDF-Werkstatt</button>` : ''}
@@ -4547,6 +4572,10 @@
         });
         $('#modal-btn-optimize')?.addEventListener('click', () => {
             openImageOptimizeModal(file);
+        });
+        $('#modal-btn-photo-studio')?.addEventListener('click', () => {
+            closeModal();
+            openPhotoStudio(file);
         });
         $('#modal-btn-exif')?.addEventListener('click', () => {
             openExifModal(file);
@@ -9515,6 +9544,18 @@
                                 <input type="text" name="pdf_studio_url" class="input" value="${esc(settings.pdf_studio_url || '/pdf-werkstatt/')}" placeholder="/pdf-werkstatt/">
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
+                                <input type="checkbox" name="photo_studio_enabled" value="1" ${(settings.photo_studio_enabled ?? '1') === '1' ? 'checked' : ''}>
+                                <span>Photo-Werkstatt-Integration (Freistellen, Retusche, Zensur, Filter) aktivieren</span>
+                            </label>
+                        </div>
+                        <div class="form-row" style="margin-bottom:0.75rem;padding:0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+                            <div style="flex:1">
+                                <label class="small muted">Photo-Werkstatt URL</label>
+                                <input type="text" name="photo_studio_url" class="input" value="${esc(settings.photo_studio_url || '/photowerkstatt/')}" placeholder="/photowerkstatt/">
+                            </div>
+                        </div>
                         <div class="form-row" style="margin-bottom:0.75rem">
                             <div style="flex:2">
                                 <label class="small muted">GitHub Repository (Owner/Repo)</label>
@@ -10406,6 +10447,8 @@
                         onlyoffice_jwt_secret: fd.get('onlyoffice_jwt_secret') || '',
                         pdf_studio_enabled: fd.get('pdf_studio_enabled') === '1',
                         pdf_studio_url: fd.get('pdf_studio_url') || '/pdf-werkstatt/',
+                        photo_studio_enabled: fd.get('photo_studio_enabled') === '1',
+                        photo_studio_url: fd.get('photo_studio_url') || '/photowerkstatt/',
                         github_repo: fd.get('github_repo'),
                         github_branch: fd.get('github_branch'),
                         trash_auto_purge_days: Number(fd.get('trash_auto_purge_days') || 0),
@@ -10418,6 +10461,7 @@
                     });
                     state.onlyofficeEnabled = (fd.get('onlyoffice_enabled') === '1');
                     state.pdfStudioEnabled = (fd.get('pdf_studio_enabled') === '1');
+                    state.photoStudioEnabled = (fd.get('photo_studio_enabled') === '1');
                     state.appName = sRes.settings.app_name;
                     $('#app-title-text').textContent = state.appName;
                     document.title = state.appName;
