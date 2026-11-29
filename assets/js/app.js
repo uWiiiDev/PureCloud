@@ -298,6 +298,21 @@
     let isRestoringHistory = false;
     let activeUploadCount = 0;
 
+    function buildNavigationUrl(view, folderId, search) {
+        const params = new URLSearchParams();
+        if (view && view !== 'files') {
+            params.set('view', view);
+        }
+        if (folderId !== null && folderId !== undefined && Number(folderId) > 0) {
+            params.set('folder', String(folderId));
+        }
+        if (search && String(search).trim() !== '') {
+            params.set('search', String(search).trim());
+        }
+        const qs = params.toString();
+        return qs ? `index.php?${qs}` : 'index.php';
+    }
+
     function pushNavigationState() {
         if (!state.user || isRestoringHistory) return;
 
@@ -316,22 +331,69 @@
             modal: false,
         };
 
-        history.pushState(newState, '');
+        const targetUrl = buildNavigationUrl(curView, curFolder, curSearch);
+        history.pushState(newState, '', targetUrl);
         lastHistoryState = newState;
+
+        try {
+            sessionStorage.setItem('purecloud_last_view', curView);
+            sessionStorage.setItem('purecloud_last_folder', curFolder !== null ? String(curFolder) : '');
+            sessionStorage.setItem('purecloud_last_search', curSearch);
+        } catch (_) {}
+    }
+
+    function restoreInitialNavigation() {
+        try {
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlView = urlParams.get('view');
+            const urlFolder = urlParams.get('folder');
+            const urlSearch = urlParams.get('search');
+
+            if (urlView) {
+                state.view = urlView;
+            } else {
+                const savedView = sessionStorage.getItem('purecloud_last_view');
+                if (savedView && ['files', 'shared', 'my_shares', 'bundles', 'favorites', 'vault', 'trash'].includes(savedView)) {
+                    state.view = savedView;
+                }
+            }
+
+            if (urlFolder !== null && urlFolder !== '') {
+                const parsedFid = Number(urlFolder);
+                if (!isNaN(parsedFid) && parsedFid > 0) {
+                    state.currentFolderId = parsedFid;
+                }
+            } else if (!urlParams.has('view') && !urlParams.has('search')) {
+                const savedFolder = sessionStorage.getItem('purecloud_last_folder');
+                if (savedFolder) {
+                    const parsedFid = Number(savedFolder);
+                    if (!isNaN(parsedFid) && parsedFid > 0) {
+                        state.currentFolderId = parsedFid;
+                    }
+                }
+            }
+
+            if (urlSearch) {
+                state.search = urlSearch;
+                const searchInp = $('#search-input');
+                if (searchInp) searchInp.value = urlSearch;
+            }
+        } catch (_) {}
     }
 
     function initBrowserHistory() {
         if (!state.user) return;
+        const curUrl = buildNavigationUrl(state.view, state.currentFolderId, state.search);
         // 1. Initial trap state at the base to intercept accidental browser back exits
-        history.replaceState({ isRootTrap: true, view: 'files', folderId: null, search: '' }, '');
-        // 2. Active state
+        history.replaceState({ isRootTrap: true, view: 'files', folderId: null, search: '' }, '', 'index.php');
+        // 2. Active state with deep URL
         const initState = {
             view: state.view || 'files',
             folderId: state.currentFolderId || null,
             search: state.search || '',
             modal: false,
         };
-        history.pushState(initState, '');
+        history.pushState(initState, '', curUrl);
         lastHistoryState = initState;
     }
 
@@ -446,17 +508,22 @@
                 state.search = '';
                 $('#search-input').value = '';
                 setActiveNavView('files');
+                try {
+                    sessionStorage.setItem('purecloud_last_view', 'files');
+                    sessionStorage.setItem('purecloud_last_folder', '');
+                    sessionStorage.setItem('purecloud_last_search', '');
+                } catch (_) {}
                 loadCurrentView().finally(() => {
                     isRestoringHistory = false;
                     const rootState = { view: 'files', folderId: null, search: '', modal: false };
-                    history.pushState(rootState, '');
+                    history.pushState(rootState, '', 'index.php');
                     lastHistoryState = rootState;
                 });
             } else {
                 // Already on root level -> show informative toast and stay safely in PureCloud
                 toast('Sie befinden sich bereits auf der obersten Ebene von PureCloud.', 'info');
                 const stayState = { view: 'files', folderId: null, search: '', modal: false };
-                history.pushState(stayState, '');
+                history.pushState(stayState, '', 'index.php');
                 lastHistoryState = stayState;
             }
             return;
@@ -474,6 +541,11 @@
             state.search = targetSearch;
             $('#search-input').value = targetSearch;
             setActiveNavView(state.view);
+            try {
+                sessionStorage.setItem('purecloud_last_view', state.view);
+                sessionStorage.setItem('purecloud_last_folder', state.currentFolderId !== null ? String(state.currentFolderId) : '');
+                sessionStorage.setItem('purecloud_last_search', state.search);
+            } catch (_) {}
             lastHistoryState = { view: state.view, folderId: state.currentFolderId, search: state.search, modal: false };
             loadCurrentView().finally(() => {
                 isRestoringHistory = false;
@@ -791,6 +863,8 @@
         $('#twofactor-card')?.classList.add('hidden');
         $('#app-shell').classList.remove('hidden');
         updateUserSidebar();
+        restoreInitialNavigation();
+        setActiveNavView(state.view);
         initBrowserHistory();
         loadCurrentView();
         initNotifications();
@@ -1446,6 +1520,12 @@
             checkAndRenderFolderReadme(state.files);
             pushNavigationState();
         } catch (err) {
+            if (state.currentFolderId !== null) {
+                state.currentFolderId = null;
+                pushNavigationState();
+                loadCurrentView();
+                return;
+            }
             toast(err.message, 'error');
         }
     }
