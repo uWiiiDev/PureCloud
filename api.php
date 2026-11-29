@@ -221,6 +221,33 @@ try {
         jsonResponse($res);
     }
 
+    if ($action === 'office_get_image_url') {
+        $user = Auth::currentUser();
+        if (!$user) {
+            jsonResponse(['ok' => false, 'error' => 'Nicht angemeldet.'], 401);
+        }
+        $userId = (int)$user['id'];
+        $imageId = (int)($_GET['id'] ?? 0);
+        $access = FileManager::resolveFileAccess($userId, $imageId);
+        if (!$access || !$access['file']) {
+            jsonResponse(['ok' => false, 'error' => 'Datei nicht gefunden oder kein Zugriff.'], 404);
+        }
+        $file = $access['file'];
+        if ((int)($file['is_encrypted'] ?? 0) === 1) {
+            jsonResponse(['ok' => false, 'error' => 'Verschlüsselte Bilder können nicht direkt eingefügt werden.'], 400);
+        }
+        $token = OnlyOffice::createActionToken($imageId, $userId, 'office_download');
+        $baseUrl = OnlyOffice::getAppBaseUrl();
+        $downloadUrl = $baseUrl . '/api.php?action=office_download&token=' . urlencode($token);
+        $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION)) ?: 'png';
+        jsonResponse([
+            'ok'       => true,
+            'url'      => $downloadUrl,
+            'fileType' => $ext,
+            'name'     => $file['name'],
+        ]);
+    }
+
     // PDF-Werkstatt integration endpoints (authenticated via HMAC Action Token)
     if ($action === 'pdf_studio_download') {
         $token = (string)($_GET['token'] ?? '');

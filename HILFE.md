@@ -47,6 +47,10 @@ Mit dem integrierten Weboffice (OnlyOffice) können Sie Office-Dokumente direkt 
 * **Automatisches Zurückschreiben:** Sobald alle Bearbeiter das Dokument schließen, wird die fertige Datei automatisch in PureCloud gespeichert.
 * **Zwischenversion speichern (Forcesave):** Sie können jederzeit während des Schreibens auf das **Disketten-Symbol** oben links klicken oder **`Strg + S`** drücken. PureCloud erzeugt sofort eine neue Version in der Historie.
 
+### 🖱️ Tab-zu-Tab Drag & Drop (Bild- & Dokumentenübergabe)
+* **Bilder direkt einfügen:** Ziehen Sie ein Bild aus der PureCloud-Dateiliste einfach per Drag & Drop auf den Tab oder das Fenster des Weboffice. Das Bild wird automatisch an der aktuellen Cursor-Position in das Word-Dokument oder die Präsentation eingefügt.
+* **Dokumenten-Schnellwechsel:** Ziehen Sie ein anderes Office-Dokument (`.docx`, `.xlsx`, `.pptx`) auf das Weboffice, öffnet sich das Dokument direkt im Editor.
+
 ---
 
 ## 2. 📁 Dateiverwaltung & Navigation

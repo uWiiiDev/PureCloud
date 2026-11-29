@@ -1638,6 +1638,76 @@
         }
     }
 
+    function populateDataTransfer(e, item, dragList) {
+        // 1. Internal PureCloud operations (drag into folder, split view)
+        e.dataTransfer.setData('application/x-cloud-item', JSON.stringify(dragList));
+        e.dataTransfer.effectAllowed = 'copyMove';
+
+        if (item.type === 'file') {
+            const origin = window.location.origin;
+            const inlineUrl = `${origin}/api.php?action=download&id=${item.id}&inline=1`;
+            const dlUrl = `${origin}/api.php?action=download&id=${item.id}`;
+            const ext = (item.name.split('.').pop() || '').toLowerCase();
+            const mime = item.mime_type || 'application/octet-stream';
+            const officeExts = ['docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odt', 'ods', 'odp', 'rtf', 'csv'];
+
+            // 2. Specific PureCloud Office Document metadata (for Weboffice tab-to-tab)
+            if (officeExts.includes(ext)) {
+                try {
+                    e.dataTransfer.setData('application/x-purecloud-office', JSON.stringify({
+                        id: item.id,
+                        name: item.name,
+                        ext: ext,
+                        url: `${origin}/office.php?id=${item.id}`
+                    }));
+                } catch (_) {}
+            }
+
+            // 3. Specific PureCloud Image metadata (for inserting into Weboffice / Photo-Werkstatt)
+            if (item.category === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'].includes(ext)) {
+                try {
+                    e.dataTransfer.setData('application/x-purecloud-image', JSON.stringify({
+                        id: item.id,
+                        name: item.name,
+                        ext: ext,
+                        url: inlineUrl
+                    }));
+                } catch (_) {}
+            }
+
+            // 4. Standard Web URLs & Plain Text
+            try {
+                e.dataTransfer.setData('text/uri-list', inlineUrl);
+                e.dataTransfer.setData('text/plain', inlineUrl);
+            } catch (_) {}
+
+            // 5. Rich HTML snippet (for rich-text editors & OnlyOffice document canvas)
+            if (item.category === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'].includes(ext)) {
+                try {
+                    e.dataTransfer.setData('text/html', `<img src="${inlineUrl}" alt="${esc(item.name)}" title="${esc(item.name)}" style="max-width:100%;height:auto;">`);
+                } catch (_) {}
+            }
+
+            // 6. HTML5 DownloadURL (Chromium / Edge drag-out to desktop / mail clients)
+            try {
+                e.dataTransfer.setData('DownloadURL', `${mime}:${item.name}:${dlUrl}`);
+            } catch (_) {}
+
+            // 7. Generic JSON metadata
+            try {
+                e.dataTransfer.setData('application/json', JSON.stringify({
+                    id: item.id,
+                    name: item.name,
+                    size: item.size_bytes,
+                    mime: mime,
+                    category: item.category,
+                    url: inlineUrl,
+                    download_url: dlUrl
+                }));
+            } catch (_) {}
+        }
+    }
+
     function renderSplitView(container) {
         const leftItems = filterAndSortItems(state.folders, state.files);
         const rightItems = filterAndSortItems(state.rightFolders, state.rightFiles);
@@ -1883,8 +1953,7 @@
                 if (state.selected.has(key)) {
                     dragList = Array.from(state.selected.values()).map((x) => ({ type: x.type, id: x.id, name: x.name }));
                 }
-                e.dataTransfer.setData('application/x-cloud-item', JSON.stringify(dragList));
-                e.dataTransfer.effectAllowed = 'copyMove';
+                populateDataTransfer(e, item, dragList);
             });
 
             if (item.type === 'folder') {
@@ -3107,8 +3176,7 @@
                 if (state.selected.has(key)) {
                     dragList = Array.from(state.selected.values()).map((x) => ({ type: x.type, id: x.id, name: x.name }));
                 }
-                e.dataTransfer.setData('application/x-cloud-item', JSON.stringify(dragList));
-                e.dataTransfer.effectAllowed = 'move';
+                populateDataTransfer(e, item, dragList);
             });
 
             if (item.type === 'folder' && state.view !== 'trash') {
