@@ -39,6 +39,7 @@ class LdapAuth
             'sync_groups'       => ($settings['ldap_sync_groups'] ?? '1') === '1',
             'group_base_dn'     => trim((string)($settings['ldap_group_base_dn'] ?? '')),
             'group_attr'        => trim((string)($settings['ldap_group_attr'] ?? 'memberOf')),
+            'admin_group'       => trim((string)($settings['ldap_admin_group'] ?? '')),
             'default_quota_mb'  => max(0, (int)($settings['ldap_default_quota_mb'] ?? 5120)),
         ];
     }
@@ -346,18 +347,32 @@ class LdapAuth
         $quotaMb = $cfg['default_quota_mb'];
         $quotaBytes = $quotaMb > 0 ? ($quotaMb * 1048576) : 5368709120;
 
+        // Check if user is member of the designated LDAP admin group
+        $isAdminByGroup = false;
+        if ($cfg['admin_group'] !== '') {
+            $admG = strtolower($cfg['admin_group']);
+            foreach ($groups as $g) {
+                if (strtolower($g) === $admG) {
+                    $isAdminByGroup = true;
+                    break;
+                }
+            }
+        }
+
         if (!$existing) {
+            $initialRole = $isAdminByGroup ? 'admin' : 'user';
             // Random unguessable hash so the user cannot log in locally with password bypass
             $dummyHash = '$2y$10$' . bin2hex(random_bytes(26));
             $ins = $pdo->prepare("
                 INSERT INTO users (username, display_name, email, password_hash, role, quota_bytes, is_active, auth_source, ldap_dn, created_at)
-                VALUES (:u, :dn, :email, :pw, 'user', :quota, 1, 'ldap', :ldn, datetime('now'))
+                VALUES (:u, :dn, :email, :pw, :role, :quota, 1, 'ldap', :ldn, datetime('now'))
             ");
             $ins->execute([
                 ':u'     => $username,
                 ':dn'    => $displayName,
                 ':email' => $email,
                 ':pw'    => $dummyHash,
+                ':role'  => $initialRole,
                 ':quota' => $quotaBytes,
                 ':ldn'   => $dn,
             ]);
@@ -367,23 +382,25 @@ class LdapAuth
 
             AuditLogger::log(
                 action: 'user.ldap.provisioned',
-                details: "LDAP-Benutzer \"{$username}\" wurde automatisch angelegt (JIT).",
+                details: "LDAP-Benutzer \"{$username}\" wurde automatisch angelegt (JIT, Rolle: {$initialRole}).",
                 userId: $userId,
                 username: $username,
                 severity: AuditLogger::SEVERITY_INFO
             );
         } else {
             $userId = (int)$existing['id'];
-            // Update display name, email, ldap_dn if changed
+            $targetRole = ($isAdminByGroup || $existing['role'] === 'admin') ? 'admin' : 'user';
+            // Update display name, email, ldap_dn, role if changed
             $upd = $pdo->prepare("
                 UPDATE users 
-                SET display_name = :dn, email = :email, ldap_dn = :ldn, auth_source = 'ldap', is_active = 1
+                SET display_name = :dn, email = :email, ldap_dn = :ldn, auth_source = 'ldap', role = :role, is_active = 1
                 WHERE id = :id
             ");
             $upd->execute([
                 ':dn'    => $displayName,
                 ':email' => $email,
                 ':ldn'   => $dn,
+                ':role'  => $targetRole,
                 ':id'    => $userId,
             ]);
         }

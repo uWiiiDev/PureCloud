@@ -1394,6 +1394,9 @@ try {
             if (isset($input['ldap_group_attr'])) {
                 Database::setSetting('ldap_group_attr', trim((string)$input['ldap_group_attr']));
             }
+            if (isset($input['ldap_admin_group'])) {
+                Database::setSetting('ldap_admin_group', trim((string)$input['ldap_admin_group']));
+            }
             if (isset($input['ldap_default_quota_mb'])) {
                 Database::setSetting('ldap_default_quota_mb', (string)max(0, (int)$input['ldap_default_quota_mb']));
             }

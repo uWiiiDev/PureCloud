@@ -428,6 +428,7 @@ class Database
             'ldap_sync_groups'         => '1',
             'ldap_group_base_dn'       => '',
             'ldap_group_attr'          => 'memberOf',
+            'ldap_admin_group'         => '',
             'ldap_default_quota_mb'    => '5120',
         ];
         foreach ($rows as $r) {

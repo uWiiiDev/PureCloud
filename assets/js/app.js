@@ -10206,6 +10206,11 @@
                                     <input type="number" name="ldap_default_quota_mb" id="ldap-default-quota-mb" class="input" value="${esc(settings.ldap_default_quota_mb || '5120')}" min="0">
                                 </div>
                             </div>
+                            <div class="form-group" style="margin-bottom:0.25rem">
+                                <label class="small muted">👑 Automatische Admin-Gruppe (Optional)</label>
+                                <input type="text" name="ldap_admin_group" id="ldap-admin-group" class="input" value="${esc(settings.ldap_admin_group || '')}" placeholder="z. B. Domain Admins oder Scientists">
+                                <div class="small muted" style="margin-top:0.2rem">Mitglieder dieser LDAP-Gruppe erhalten beim Login automatisch Administrator-Rechte in PureCloud.</div>
+                            </div>
                         </div>
 
                         <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
@@ -11056,6 +11061,7 @@
                 $('#ldap-display-name-attr', body).value = 'displayName';
                 $('#ldap-email-attr', body).value = 'mail';
                 $('#ldap-group-attr', body).value = 'memberOf';
+                $('#ldap-admin-group', body).value = 'Domain Admins';
                 toast('Vorlage "Active Directory" übernommen.');
             });
 
@@ -11067,6 +11073,7 @@
                 $('#ldap-display-name-attr', body).value = 'cn';
                 $('#ldap-email-attr', body).value = 'mail';
                 $('#ldap-group-attr', body).value = 'memberOf';
+                $('#ldap-admin-group', body).value = '';
                 toast('Vorlage "OpenLDAP / Synology" übernommen.');
             });
 
@@ -11082,6 +11089,7 @@
                 $('#ldap-display-name-attr', body).value = 'cn';
                 $('#ldap-email-attr', body).value = 'mail';
                 $('#ldap-group-attr', body).value = 'memberOf';
+                $('#ldap-admin-group', body).value = 'Scientists';
                 toast('Live-Testserver (ldap.forumsys.com) Vorlage geladen.');
             });
 
@@ -11105,6 +11113,7 @@
                         ldap_sync_groups: fd.get('ldap_sync_groups') === '1',
                         ldap_group_base_dn: fd.get('ldap_group_base_dn') || '',
                         ldap_group_attr: fd.get('ldap_group_attr') || 'memberOf',
+                        ldap_admin_group: fd.get('ldap_admin_group') || '',
                         ldap_default_quota_mb: Number(fd.get('ldap_default_quota_mb') || 5120),
                     });
                     toast('LDAP-Einstellungen gespeichert.');
