@@ -1207,11 +1207,12 @@ try {
                 throw new RuntimeException('Nur für Administratoren.');
             }
             jsonResponse([
-                'ok'            => true,
-                'users'         => UserManager::listUsers(),
-                'groups'        => UserManager::listGroups(),
-                'group_folders' => UserManager::listGroupFolders(),
-                'settings'      => Database::getSettings(),
+                'ok'             => true,
+                'users'          => UserManager::listUsers(),
+                'groups'         => UserManager::listGroups(),
+                'group_folders'  => UserManager::listGroupFolders(),
+                'settings'       => Database::getSettings(),
+                'ldap_available' => LdapAuth::isAvailable(),
             ]);
 
         case 'admin_save_group_folder':
@@ -1349,6 +1350,52 @@ try {
             }
             if (isset($input['enforce_2fa'])) {
                 Database::setSetting('enforce_2fa', !empty($input['enforce_2fa']) ? '1' : '0');
+            }
+            if (isset($input['ldap_enabled'])) {
+                Database::setSetting('ldap_enabled', !empty($input['ldap_enabled']) ? '1' : '0');
+            }
+            if (isset($input['ldap_host'])) {
+                Database::setSetting('ldap_host', trim((string)$input['ldap_host']));
+            }
+            if (isset($input['ldap_port'])) {
+                Database::setSetting('ldap_port', (string)max(1, min(65535, (int)$input['ldap_port'])));
+            }
+            if (isset($input['ldap_encryption'])) {
+                $enc = strtolower(trim((string)$input['ldap_encryption']));
+                Database::setSetting('ldap_encryption', in_array($enc, ['none', 'tls', 'ssl'], true) ? $enc : 'none');
+            }
+            if (isset($input['ldap_bind_dn'])) {
+                Database::setSetting('ldap_bind_dn', trim((string)$input['ldap_bind_dn']));
+            }
+            if (isset($input['ldap_bind_password']) && trim((string)$input['ldap_bind_password']) !== '') {
+                Database::setSetting('ldap_bind_password', (string)$input['ldap_bind_password']);
+            }
+            if (isset($input['ldap_base_dn'])) {
+                Database::setSetting('ldap_base_dn', trim((string)$input['ldap_base_dn']));
+            }
+            if (isset($input['ldap_user_filter'])) {
+                Database::setSetting('ldap_user_filter', trim((string)$input['ldap_user_filter']));
+            }
+            if (isset($input['ldap_username_attr'])) {
+                Database::setSetting('ldap_username_attr', trim((string)$input['ldap_username_attr']));
+            }
+            if (isset($input['ldap_display_name_attr'])) {
+                Database::setSetting('ldap_display_name_attr', trim((string)$input['ldap_display_name_attr']));
+            }
+            if (isset($input['ldap_email_attr'])) {
+                Database::setSetting('ldap_email_attr', trim((string)$input['ldap_email_attr']));
+            }
+            if (isset($input['ldap_sync_groups'])) {
+                Database::setSetting('ldap_sync_groups', !empty($input['ldap_sync_groups']) ? '1' : '0');
+            }
+            if (isset($input['ldap_group_base_dn'])) {
+                Database::setSetting('ldap_group_base_dn', trim((string)$input['ldap_group_base_dn']));
+            }
+            if (isset($input['ldap_group_attr'])) {
+                Database::setSetting('ldap_group_attr', trim((string)$input['ldap_group_attr']));
+            }
+            if (isset($input['ldap_default_quota_mb'])) {
+                Database::setSetting('ldap_default_quota_mb', (string)max(0, (int)$input['ldap_default_quota_mb']));
             }
             AuditLogger::log('settings.update', 'Systemeinstellungen durch Administrator geändert.', severity: AuditLogger::SEVERITY_INFO);
             jsonResponse(['ok' => true, 'settings' => Database::getSettings()]);
@@ -1493,6 +1540,45 @@ try {
             }
             $result = AppUpdater::performUpdate();
             jsonResponse(['ok' => true, 'result' => $result]);
+
+        case 'admin_test_ldap':
+            if ($user['role'] !== 'admin') {
+                throw new RuntimeException('Nur für Administratoren.');
+            }
+            $cfg = LdapAuth::getConfig();
+            // Allow testing with unsaved input values from the test dialog
+            if (isset($input['host'])) {
+                $cfg['host'] = trim((string)$input['host']);
+            }
+            if (isset($input['port'])) {
+                $cfg['port'] = (int)$input['port'];
+            }
+            if (isset($input['encryption'])) {
+                $cfg['encryption'] = strtolower(trim((string)$input['encryption']));
+            }
+            if (isset($input['bind_dn'])) {
+                $cfg['bind_dn'] = trim((string)$input['bind_dn']);
+            }
+            if (isset($input['bind_password']) && $input['bind_password'] !== '') {
+                $cfg['bind_password'] = (string)$input['bind_password'];
+            }
+            if (isset($input['base_dn'])) {
+                $cfg['base_dn'] = trim((string)$input['base_dn']);
+            }
+            if (isset($input['user_filter'])) {
+                $cfg['user_filter'] = trim((string)$input['user_filter']);
+            }
+            if (isset($input['username_attr'])) {
+                $cfg['username_attr'] = trim((string)$input['username_attr']);
+            }
+            if (isset($input['display_name_attr'])) {
+                $cfg['display_name_attr'] = trim((string)$input['display_name_attr']);
+            }
+            if (isset($input['email_attr'])) {
+                $cfg['email_attr'] = trim((string)$input['email_attr']);
+            }
+            $res = LdapAuth::testConnection($cfg);
+            jsonResponse($res);
 
         case 'admin_selftest':
             if ($user['role'] !== 'admin') {

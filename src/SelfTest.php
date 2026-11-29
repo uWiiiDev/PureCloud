@@ -211,6 +211,28 @@ class SelfTest
             ];
         });
 
+        // LDAP Extension
+        $tests[] = self::test('ext_ldap', 'Verzeichnisdienste (ldap)', function () {
+            $loaded = LdapAuth::isAvailable();
+            $enabled = LdapAuth::isEnabled();
+            if ($loaded) {
+                return [
+                    'status'  => 'pass',
+                    'value'   => $enabled ? 'Aktiviert & Geladen' : 'Geladen (Inaktiv)',
+                    'message' => $enabled
+                        ? 'LDAP / Active Directory Anbindung ist aktiv und bereit.'
+                        : 'PHP-Erweiterung ldap steht für Active Directory & LDAP bereit.',
+                ];
+            }
+            return [
+                'status'  => $enabled ? 'fail' : 'pass',
+                'value'   => 'Nicht geladen',
+                'message' => $enabled
+                    ? 'LDAP ist in PureCloud aktiviert, aber die PHP-Erweiterung ext-ldap fehlt auf dem Server!'
+                    : 'Optional: ext-ldap wird nur benötigt, wenn Active Directory oder OpenLDAP angebunden werden soll.',
+            ];
+        });
+
         // PHP Memory Limit
         $tests[] = self::test('php_memory', 'PHP-Speicherlimit (memory_limit)', function () {
             $limit = ini_get('memory_limit');

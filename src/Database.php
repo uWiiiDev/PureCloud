@@ -326,6 +326,8 @@ class Database
             'failed_login_count'   => "INTEGER NOT NULL DEFAULT 0",
             'last_failed_login_at' => "TEXT NULL",
             'password_changed_at'  => "TEXT NULL",
+            'auth_source'          => "TEXT NOT NULL DEFAULT 'local'",
+            'ldap_dn'              => "TEXT NULL",
         ];
         foreach ($addCols as $cName => $cDef) {
             if (!isset($existingCols[$cName])) {
@@ -412,6 +414,21 @@ class Database
             'password_require_special' => '0',
             'enforce_2fa'              => '0',
             'password_max_age_days'    => '0',
+            'ldap_enabled'             => '0',
+            'ldap_host'                => '',
+            'ldap_port'                => '389',
+            'ldap_encryption'          => 'none',
+            'ldap_bind_dn'             => '',
+            'ldap_bind_password'       => '',
+            'ldap_base_dn'             => '',
+            'ldap_user_filter'         => '(&(objectClass=inetOrgPerson)(uid=%s))',
+            'ldap_username_attr'       => 'uid',
+            'ldap_display_name_attr'   => 'cn',
+            'ldap_email_attr'          => 'mail',
+            'ldap_sync_groups'         => '1',
+            'ldap_group_base_dn'       => '',
+            'ldap_group_attr'          => 'memberOf',
+            'ldap_default_quota_mb'    => '5120',
         ];
         foreach ($rows as $r) {
             $out[$r['key']] = $r['value'];

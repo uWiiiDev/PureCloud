@@ -651,6 +651,59 @@ class FunctionalTestSuite
                 }
             );
 
+            // Test 17: LDAP / Active Directory Modul & JIT-Benutzerbereitstellung
+            $tests[] = self::executeTest(
+                'ldap_jit_provisioning',
+                'Enterprise & Authentifizierung',
+                'LDAP / Active Directory Integration & JIT-Benutzerbereitstellung',
+                function () use ($pdo) {
+                    if (!LdapAuth::isAvailable()) {
+                        return 'Hinweis: ext-ldap nicht geladen, LDAP-Mockprüfung übersprungen.';
+                    }
+
+                    // Test JIT Provisioning mit strukturierter LDAP-Nutzermaske
+                    $mockLdapUser = [
+                        'username'     => 'test_ldap_user_' . substr(md5(uniqid()), 0, 6),
+                        'display_name' => 'Dr. Test Ldap',
+                        'email'        => 'testldap@example.com',
+                        'dn'           => 'uid=testldap,dc=example,dc=com',
+                        'groups'       => ['SandboxGruppe'],
+                    ];
+
+                    $provisioned = LdapAuth::syncOrProvisionUser($mockLdapUser);
+                    $lUid = (int)$provisioned['id'];
+
+                    if ($provisioned['username'] !== $mockLdapUser['username'] || $provisioned['auth_source'] !== 'ldap') {
+                        throw new RuntimeException('JIT-Benutzer wurde nicht mit auth_source=ldap angelegt.');
+                    }
+
+                    // Prüfe Standardordner
+                    $folders = $pdo->prepare('SELECT COUNT(*) FROM folders WHERE owner_id = :uid');
+                    $folders->execute([':uid' => $lUid]);
+                    if ((int)$folders->fetchColumn() < 3) {
+                        throw new RuntimeException('Standardordner für LDAP-Nutzer wurden nicht erzeugt.');
+                    }
+
+                    // Prüfe Gruppen-Sync
+                    $gStmt = $pdo->prepare('
+                        SELECT COUNT(*) FROM group_members gm
+                        JOIN groups g ON g.id = gm.group_id
+                        WHERE gm.user_id = :uid AND g.name = "SandboxGruppe"
+                    ');
+                    $gStmt->execute([':uid' => $lUid]);
+                    if ((int)$gStmt->fetchColumn() < 1) {
+                        throw new RuntimeException('LDAP-Gruppe SandboxGruppe wurde dem Benutzer nicht zugewiesen.');
+                    }
+
+                    // Cleanup des Test-LDAP-Nutzers und der Test-Gruppe
+                    $pdo->prepare('DELETE FROM folders WHERE owner_id = :uid')->execute([':uid' => $lUid]);
+                    $pdo->prepare('DELETE FROM users WHERE id = :uid')->execute([':uid' => $lUid]);
+                    $pdo->prepare('DELETE FROM groups WHERE name = "SandboxGruppe"')->execute();
+
+                    return 'LDAP JIT-Bereitstellung, Standard-Ordnerstruktur und Gruppen-Mapping erfolgreich verifiziert.';
+                }
+            );
+
         } finally {
             // 2. Sandbox restlos bereinigen (Garbage Collection)
             $cleanupUser = function (int $uid) use ($pdo) {

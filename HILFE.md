@@ -195,6 +195,10 @@ Administratoren finden unter **`👤 Profil`** ➔ **`⚙️`** umfangreiche Ver
 
 * **👥 Benutzerverwaltung:** Neue Benutzer anlegen, Passwörter zurücksetzen, Speicherplatzlimits (Quotas) festlegen.
 * **👪 Gruppen & 📂 Gruppenordner:** Teams bilden und gemeinsame Ordner mit Leserechten zuweisen.
+* **🔑 LDAP & Active Directory:**
+  * Optionale Anbindung an Microsoft Windows Server Active Directory, Samba 4, OpenLDAP, FreeIPA oder Synology/QNAP-NAS.
+  * Benutzer werden beim ersten Login per Just-In-Time (JIT) Provisioning automatisch mit Quota und Standard-Ordnern in SQLite registriert.
+  * Gruppen-Synchronisation (`memberOf`) und integrierter Verbindungstest mit Schnell-Vorlagen.
 * **⚙️ Einstellungen:**
   * Cloud-Name anpassen.
   * Weboffice, PDF-Werkstatt & Photo-Werkstatt ein- oder ausschalten und URLs frei konfigurieren.

@@ -50,6 +50,13 @@ Fokussierte, extrem schnelle und zu **100 % autarke** selbstgehostete Datei-Clou
    - Installierbar als **Progressive Web App (PWA)** auf Desktop, Android und iOS.
    - **🖥️ Eigener Desktop Sync-Client (Tauri 2.0):** Ein nativer, maßgeschneiderter Sync-Client für Linux, Windows und macOS mit System-Tray und Echtzeit-Synchronisation im Ordner [`desktop/`](desktop/).
 
+8. **🔑 Optionale LDAP / Active Directory Anbindung (Enterprise & JIT-Provisioning)**
+   - Nahtlose Authentifizierung gegen **Microsoft Active Directory**, **Samba 4**, **OpenLDAP**, **FreeIPA** oder **Synology/QNAP NAS**.
+   - **Just-In-Time (JIT) Benutzerbereitstellung:** LDAP-Nutzer werden beim ersten Login automatisch mit Quota und Standard-Ordnern in SQLite angelegt (Passwörter verbleiben sicher im LDAP).
+   - **Automatische Gruppen-Synchronisation:** LDAP-Gruppen (`memberOf` oder Gruppen-Suchpfad) werden automatisch in PureCloud-Gruppen und -Gruppenordner übertragen.
+   - **Ausfallsicherer Hybrid-Betrieb:** Lokale Administratoren können sich weiterhin anmelden, selbst wenn der Verzeichnisdienst offline sein sollte.
+   - **Integrierte Diagnose:** Schnell-Vorlagen (AD, OpenLDAP, Testserver) und 1-Klick-Verbindungstest im Admin-Bereich (`⚙️ Administration` → `🔑 LDAP / AD`).
+
 ---
 
 ## 📖 Handbuch & IT-Sicherheitskonzept

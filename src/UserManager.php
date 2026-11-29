@@ -69,7 +69,7 @@ class UserManager
     {
         $pdo = Database::get();
         $rows = $pdo->query("
-            SELECT u.id, u.username, u.display_name, u.role, u.quota_bytes, u.is_active, u.created_at,
+            SELECT u.id, u.username, u.display_name, u.role, u.quota_bytes, u.is_active, u.created_at, u.auth_source,
                    COALESCE((SELECT SUM(f.size_bytes) FROM files f WHERE f.owner_id = u.id), 0) AS used_bytes,
                    (SELECT COUNT(*) FROM files f WHERE f.owner_id = u.id AND f.deleted_at IS NULL) AS file_count
             FROM users u
@@ -81,6 +81,7 @@ class UserManager
             'username'     => $r['username'],
             'display_name' => $r['display_name'],
             'role'         => $r['role'],
+            'auth_source'  => $r['auth_source'] ?? 'local',
             'quota_bytes'  => (int)$r['quota_bytes'],
             'used_bytes'   => (int)$r['used_bytes'],
             'file_count'   => (int)$r['file_count'],

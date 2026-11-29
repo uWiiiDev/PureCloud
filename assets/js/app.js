@@ -9745,6 +9745,7 @@
             const groups = res.groups || [];
             const groupFolders = res.group_folders || [];
             const settings = res.settings || {};
+            const ldapAvailable = res.ldap_available ?? true;
 
             const rows = users.map((u) => {
                 const quotaMb = u.quota_bytes > 0 ? Math.round(u.quota_bytes / 1048576) : 0;
@@ -9756,6 +9757,7 @@
                         </td>
                         <td>
                             <span class="badge">${u.role === 'admin' ? '👑 Admin' : '👤 User'}</span>
+                            ${u.auth_source === 'ldap' ? '<span class="badge" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644;margin-left:0.25rem">🔑 LDAP</span>' : ''}
                         </td>
                         <td class="small">
                             ${formatBytes(u.used_bytes)} / ${u.quota_bytes > 0 ? formatBytes(u.quota_bytes) : '∞'}
@@ -9820,6 +9822,7 @@
                     <button type="button" class="tab-btn ${activeTab === 'adm-groups' ? 'active' : ''}" data-adm-tab="adm-groups">👪 Gruppen</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-group-folders' ? 'active' : ''}" data-adm-tab="adm-group-folders">📂 Teamordner</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-settings' ? 'active' : ''}" data-adm-tab="adm-settings">🛠️ System</button>
+                    <button type="button" class="tab-btn ${activeTab === 'adm-ldap' ? 'active' : ''}" data-adm-tab="adm-ldap">🔑 LDAP / AD</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-audit' ? 'active' : ''}" data-adm-tab="adm-audit">🛡️ Audit</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-update' ? 'active' : ''}" data-adm-tab="adm-update">🚀 Update</button>
                     <button type="button" class="tab-btn ${activeTab === 'adm-diagnostics' ? 'active' : ''}" data-adm-tab="adm-diagnostics">🩺 Diagnose</button>
@@ -10081,6 +10084,139 @@
                     </div>
                 </div>
 
+                <div id="adm-ldap" class="${activeTab === 'adm-ldap' ? '' : 'hidden'}">
+                    <div style="border:1px solid var(--border);border-left:3px solid var(--primary);border-radius:10px;padding:0.85rem;background:var(--bg);margin-bottom:1rem">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem">
+                            <div>
+                                <h4 style="margin:0 0 0.25rem;display:flex;align-items:center;gap:0.4rem">
+                                    <span>🔑</span><span>Zentraler Verzeichnisdienst (LDAP / Active Directory)</span>
+                                </h4>
+                                <div class="small muted" style="line-height:1.4">
+                                    Ermöglicht Benutzern die direkte Anmeldung mit ihren bestehenden Unternehmens- oder Schul-Zugangsdaten (Active Directory, OpenLDAP, FreeIPA, Synology NAS). Benutzer werden beim ersten Login automatisch in PureCloud angelegt (Just-In-Time).
+                                </div>
+                            </div>
+                            <div>
+                                ${ldapAvailable
+                                    ? '<span class="badge" style="background:#10b98122;color:#10b981;border:1px solid #10b98144">✓ ext-ldap geladen</span>'
+                                    : '<span class="badge" style="background:#ef444422;color:#ef4444;border:1px solid #ef444444">⚠️ ext-ldap fehlt</span>'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+                        <span class="small muted" style="font-weight:600">Schnell-Vorlagen:</span>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-ldap-preset-ad" style="border:1px solid var(--border)">🪟 Active Directory</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-ldap-preset-openldap" style="border:1px solid var(--border)">🐧 OpenLDAP / Synology</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-ldap-preset-testserver" style="border:1px solid var(--border)">🧪 Live Testserver</button>
+                    </div>
+
+                    <form id="admin-ldap-form">
+                        <div class="form-group" style="margin-bottom:0.85rem">
+                            <label style="display:flex;align-items:center;gap:0.45rem;cursor:pointer;font-weight:600;font-size:0.95rem">
+                                <input type="checkbox" name="ldap_enabled" id="ldap-enabled-cb" value="1" ${(settings.ldap_enabled ?? '0') === '1' ? 'checked' : ''}>
+                                <span>LDAP- / Active-Directory-Authentifizierung aktivieren</span>
+                            </label>
+                            <div class="small muted" style="margin-left:1.6rem;margin-top:0.2rem">
+                                Wenn aktiviert, können sich Benutzer mit ihren LDAP-Zugangsdaten anmelden. Der lokale Administrator bleibt als Notfallzugang stets erhalten.
+                            </div>
+                        </div>
+
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:0.85rem;background:var(--bg);margin-bottom:1rem">
+                            <h4 style="margin:0 0 0.65rem">📡 Verbindung & Server</h4>
+                            <div class="form-row" style="margin-bottom:0.75rem">
+                                <div style="flex:2">
+                                    <label class="small muted">Server Hostname oder IP</label>
+                                    <input type="text" name="ldap_host" id="ldap-host" class="input" value="${esc(settings.ldap_host || '')}" placeholder="z. B. dc01.firma.local oder 192.168.1.10">
+                                </div>
+                                <div style="width:110px">
+                                    <label class="small muted">Port</label>
+                                    <input type="number" name="ldap_port" id="ldap-port" class="input" value="${esc(settings.ldap_port || '389')}" min="1" max="65535">
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Verschlüsselung</label>
+                                    <select name="ldap_encryption" id="ldap-encryption" class="input">
+                                        <option value="none" ${(settings.ldap_encryption || 'none') === 'none' ? 'selected' : ''}>Keine (Port 389)</option>
+                                        <option value="tls" ${settings.ldap_encryption === 'tls' ? 'selected' : ''}>StartTLS (Port 389)</option>
+                                        <option value="ssl" ${settings.ldap_encryption === 'ssl' ? 'selected' : ''}>LDAPS / SSL (Port 636)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="margin-bottom:0.5rem">
+                                <div style="flex:1">
+                                    <label class="small muted">Dienstkonto (Bind-DN oder UPN)</label>
+                                    <input type="text" name="ldap_bind_dn" id="ldap-bind-dn" class="input" value="${esc(settings.ldap_bind_dn || '')}" placeholder="CN=purecloud-svc,OU=Dienste,DC=firma,DC=local">
+                                    <div class="small muted" style="margin-top:0.2rem">Dienstkonto zum Durchsuchen des Verzeichnisses (reine Leserechte genügen).</div>
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Dienstkonto Passwort</label>
+                                    <input type="password" name="ldap_bind_password" id="ldap-bind-password" class="input" placeholder="${settings.ldap_bind_password ? '•••••••••••• (Gespeichert - leer lassen)' : 'Passwort des Dienstkontos'}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:0.85rem;background:var(--bg);margin-bottom:1rem">
+                            <h4 style="margin:0 0 0.65rem">🔍 Benutzer-Suche & Struktur</h4>
+                            <div class="form-row" style="margin-bottom:0.75rem">
+                                <div style="flex:1">
+                                    <label class="small muted">Such-Basis (Base-DN)</label>
+                                    <input type="text" name="ldap_base_dn" id="ldap-base-dn" class="input" value="${esc(settings.ldap_base_dn || '')}" placeholder="DC=firma,DC=local oder OU=Mitarbeiter,DC=firma,DC=local">
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Benutzer-Filter (%s = Login-Name)</label>
+                                    <input type="text" name="ldap_user_filter" id="ldap-user-filter" class="input" value="${esc(settings.ldap_user_filter || '(&(objectClass=inetOrgPerson)(uid=%s))')}" placeholder="(&(objectClass=inetOrgPerson)(uid=%s))">
+                                </div>
+                            </div>
+                            <div class="form-row" style="margin-bottom:0.5rem">
+                                <div style="flex:1">
+                                    <label class="small muted">Benutzername-Attribut</label>
+                                    <input type="text" name="ldap_username_attr" id="ldap-username-attr" class="input" value="${esc(settings.ldap_username_attr || 'uid')}" placeholder="uid (OpenLDAP) oder sAMAccountName (AD)">
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Anzeigename-Attribut</label>
+                                    <input type="text" name="ldap_display_name_attr" id="ldap-display-name-attr" class="input" value="${esc(settings.ldap_display_name_attr || 'cn')}" placeholder="cn oder displayName">
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">E-Mail-Attribut</label>
+                                    <input type="text" name="ldap_email_attr" id="ldap-email-attr" class="input" value="${esc(settings.ldap_email_attr || 'mail')}" placeholder="mail">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:0.85rem;background:var(--bg);margin-bottom:1rem">
+                            <h4 style="margin:0 0 0.65rem">👪 Gruppen & Speicherplatz (Quota)</h4>
+                            <div class="form-group" style="margin-bottom:0.75rem">
+                                <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
+                                    <input type="checkbox" name="ldap_sync_groups" id="ldap-sync-groups" value="1" ${(settings.ldap_sync_groups ?? '1') === '1' ? 'checked' : ''}>
+                                    <span>LDAP-Gruppen automatisch als PureCloud-Gruppen zuweisen</span>
+                                </label>
+                                <div class="small muted" style="margin-left:1.5rem;margin-top:0.2rem">Ermöglicht automatische Berechtigungen für administrative Gruppenordner.</div>
+                            </div>
+                            <div class="form-row" style="margin-bottom:0.75rem">
+                                <div style="flex:1">
+                                    <label class="small muted">Gruppen-Attribut</label>
+                                    <input type="text" name="ldap_group_attr" id="ldap-group-attr" class="input" value="${esc(settings.ldap_group_attr || 'memberOf')}" placeholder="memberOf">
+                                </div>
+                                <div style="flex:1">
+                                    <label class="small muted">Gruppen-Suchbasis (Optional)</label>
+                                    <input type="text" name="ldap_group_base_dn" id="ldap-group-base-dn" class="input" value="${esc(settings.ldap_group_base_dn || '')}" placeholder="Leer = selbe wie Base-DN">
+                                </div>
+                                <div style="width:180px">
+                                    <label class="small muted">Standard-Quota (MB, 0 = ∞)</label>
+                                    <input type="number" name="ldap_default_quota_mb" id="ldap-default-quota-mb" class="input" value="${esc(settings.ldap_default_quota_mb || '5120')}" min="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
+                            <button type="submit" class="btn btn-primary" id="btn-save-ldap">💾 LDAP-Einstellungen speichern</button>
+                            <button type="button" class="btn btn-secondary" id="btn-adm-test-ldap">🧪 Verbindung & Suche testen</button>
+                        </div>
+                    </form>
+
+                    <div id="adm-ldap-test-result" class="hidden" style="margin-top:1rem;border-radius:10px;padding:0.9rem;background:var(--bg-secondary);border:1px solid var(--border)"></div>
+                </div>
+
                 <div id="adm-audit" class="${activeTab === 'adm-audit' ? '' : 'hidden'}">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem">
                         <div style="display:flex;gap:0.5rem;align-items:center;flex:1;max-width:440px">
@@ -10222,7 +10358,7 @@
                 btn.addEventListener('click', () => {
                     $$('[data-adm-tab]', body).forEach((b) => b.classList.remove('active'));
                     btn.classList.add('active');
-                    ['adm-users', 'adm-groups', 'adm-group-folders', 'adm-settings', 'adm-audit', 'adm-update', 'adm-diagnostics'].forEach((id) => {
+                    ['adm-users', 'adm-groups', 'adm-group-folders', 'adm-settings', 'adm-ldap', 'adm-audit', 'adm-update', 'adm-diagnostics'].forEach((id) => {
                         $(`#${id}`, body)?.classList.toggle('hidden', btn.dataset.admTab !== id);
                     });
                     if (btn.dataset.admTab === 'adm-audit') {
@@ -10908,6 +11044,136 @@
                     toast('Einstellungen gespeichert.');
                 } catch (err) {
                     toast(err.message, 'error');
+                }
+            });
+
+            // LDAP Presets
+            $('#btn-ldap-preset-ad', body)?.addEventListener('click', () => {
+                $('#ldap-port', body).value = '636';
+                $('#ldap-encryption', body).value = 'ssl';
+                $('#ldap-user-filter', body).value = '(&(objectCategory=person)(sAMAccountName=%s))';
+                $('#ldap-username-attr', body).value = 'sAMAccountName';
+                $('#ldap-display-name-attr', body).value = 'displayName';
+                $('#ldap-email-attr', body).value = 'mail';
+                $('#ldap-group-attr', body).value = 'memberOf';
+                toast('Vorlage "Active Directory" übernommen.');
+            });
+
+            $('#btn-ldap-preset-openldap', body)?.addEventListener('click', () => {
+                $('#ldap-port', body).value = '389';
+                $('#ldap-encryption', body).value = 'none';
+                $('#ldap-user-filter', body).value = '(&(objectClass=inetOrgPerson)(uid=%s))';
+                $('#ldap-username-attr', body).value = 'uid';
+                $('#ldap-display-name-attr', body).value = 'cn';
+                $('#ldap-email-attr', body).value = 'mail';
+                $('#ldap-group-attr', body).value = 'memberOf';
+                toast('Vorlage "OpenLDAP / Synology" übernommen.');
+            });
+
+            $('#btn-ldap-preset-testserver', body)?.addEventListener('click', () => {
+                $('#ldap-host', body).value = 'ldap.forumsys.com';
+                $('#ldap-port', body).value = '389';
+                $('#ldap-encryption', body).value = 'none';
+                $('#ldap-bind-dn', body).value = 'cn=read-only-admin,dc=example,dc=com';
+                $('#ldap-bind-password', body).value = 'password';
+                $('#ldap-base-dn', body).value = 'dc=example,dc=com';
+                $('#ldap-user-filter', body).value = '(&(objectClass=inetOrgPerson)(uid=%s))';
+                $('#ldap-username-attr', body).value = 'uid';
+                $('#ldap-display-name-attr', body).value = 'cn';
+                $('#ldap-email-attr', body).value = 'mail';
+                $('#ldap-group-attr', body).value = 'memberOf';
+                toast('Live-Testserver (ldap.forumsys.com) Vorlage geladen.');
+            });
+
+            // Save LDAP Settings
+            $('#admin-ldap-form', body)?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                try {
+                    await apiPost('admin_save_settings', {
+                        ldap_enabled: fd.get('ldap_enabled') === '1',
+                        ldap_host: fd.get('ldap_host') || '',
+                        ldap_port: Number(fd.get('ldap_port') || 389),
+                        ldap_encryption: fd.get('ldap_encryption') || 'none',
+                        ldap_bind_dn: fd.get('ldap_bind_dn') || '',
+                        ldap_bind_password: fd.get('ldap_bind_password') || '',
+                        ldap_base_dn: fd.get('ldap_base_dn') || '',
+                        ldap_user_filter: fd.get('ldap_user_filter') || '',
+                        ldap_username_attr: fd.get('ldap_username_attr') || 'uid',
+                        ldap_display_name_attr: fd.get('ldap_display_name_attr') || 'cn',
+                        ldap_email_attr: fd.get('ldap_email_attr') || 'mail',
+                        ldap_sync_groups: fd.get('ldap_sync_groups') === '1',
+                        ldap_group_base_dn: fd.get('ldap_group_base_dn') || '',
+                        ldap_group_attr: fd.get('ldap_group_attr') || 'memberOf',
+                        ldap_default_quota_mb: Number(fd.get('ldap_default_quota_mb') || 5120),
+                    });
+                    toast('LDAP-Einstellungen gespeichert.');
+                } catch (err) {
+                    toast(err.message, 'error');
+                }
+            });
+
+            // Test LDAP Connection
+            $('#btn-adm-test-ldap', body)?.addEventListener('click', async () => {
+                const resBox = $('#adm-ldap-test-result', body);
+                if (!resBox) return;
+                resBox.classList.remove('hidden');
+                resBox.innerHTML = '<div style="display:flex;align-items:center;gap:0.5rem"><span class="spinner" style="width:16px;height:16px;border-width:2px"></span> <span>Verbindung zum LDAP-Server wird aufgebaut und geprüft…</span></div>';
+
+                const fd = new FormData($('#admin-ldap-form', body));
+                try {
+                    const testRes = await apiPost('admin_test_ldap', {
+                        host: fd.get('ldap_host') || '',
+                        port: Number(fd.get('ldap_port') || 389),
+                        encryption: fd.get('ldap_encryption') || 'none',
+                        bind_dn: fd.get('ldap_bind_dn') || '',
+                        bind_password: fd.get('ldap_bind_password') || '',
+                        base_dn: fd.get('ldap_base_dn') || '',
+                        user_filter: fd.get('ldap_user_filter') || '',
+                        username_attr: fd.get('ldap_username_attr') || 'uid',
+                        display_name_attr: fd.get('ldap_display_name_attr') || 'cn',
+                        email_attr: fd.get('ldap_email_attr') || 'mail',
+                    });
+
+                    if (testRes.ok) {
+                        let sampleHtml = '';
+                        if (testRes.samples && testRes.samples.length > 0) {
+                            sampleHtml = `
+                                <div style="margin-top:0.6rem;font-size:0.83rem">
+                                    <strong>Gefundene Testbenutzer im Verzeichnis:</strong>
+                                    <ul style="margin:0.25rem 0 0;padding-left:1.2rem">
+                                        ${testRes.samples.map((s) => `<li><strong>${esc(s.display_name)}</strong> (@${esc(s.username)}) · ${esc(s.email || 'Keine E-Mail')}</li>`).join('')}
+                                    </ul>
+                                </div>
+                            `;
+                        }
+
+                        resBox.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:0.4rem;color:#10b981;font-weight:600">
+                                <span>✅</span> <span>${esc(testRes.message)}</span> <span class="badge" style="margin-left:auto;background:#10b98122;color:#10b981">${testRes.latency_ms} ms</span>
+                            </div>
+                            <div class="small muted" style="margin-top:0.35rem">
+                                Server erreichbar · Handshake erfolgreich · Dienstkonto authentifiziert · ${testRes.found_users || 0} Benutzer in Suchbasis gefunden.
+                            </div>
+                            ${sampleHtml}
+                        `;
+                    } else {
+                        resBox.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:0.4rem;color:#ef4444;font-weight:600">
+                                <span>❌</span> <span>LDAP-Test fehlgeschlagen</span> <span class="badge" style="margin-left:auto;background:#ef444422;color:#ef4444">${testRes.latency_ms || 0} ms</span>
+                            </div>
+                            <div class="small" style="margin-top:0.35rem;color:#ef4444">
+                                ${esc(testRes.message)}
+                            </div>
+                        `;
+                    }
+                } catch (err) {
+                    resBox.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:0.4rem;color:#ef4444;font-weight:600">
+                            <span>❌</span> <span>Fehler beim Ausführen des Verbindungstests</span>
+                        </div>
+                        <div class="small" style="margin-top:0.35rem;color:#ef4444">${esc(err.message)}</div>
+                    `;
                 }
             });
 

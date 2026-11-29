@@ -248,7 +248,7 @@ class Auth
             SELECT id, username, display_name, email, role, quota_bytes, is_active,
                    totp_enabled, email_2fa_enabled, passkey_2fa_enabled,
                    (webdav_token_hash IS NOT NULL AND webdav_token_hash != \'\') AS has_webdav_token,
-                   created_at,
+                   auth_source, created_at,
                    (SELECT COUNT(*) FROM user_passkeys pk WHERE pk.user_id = users.id) AS passkey_count
             FROM users
             WHERE id = :id AND is_active = 1
@@ -390,7 +390,23 @@ class Auth
         ');
         $stmt->execute([':u' => trim($username)]);
         $user = $stmt->fetch();
-        if (!$user || !password_verify($password, $user['password_hash'])) {
+        $authenticated = false;
+
+        // 1. Try local password verification
+        if ($user && password_verify($password, (string)$user['password_hash'])) {
+            $authenticated = true;
+        }
+
+        // 2. If local fails or user not found, try LDAP if enabled
+        if (!$authenticated && LdapAuth::isEnabled()) {
+            $ldapData = LdapAuth::authenticate(trim($username), $password);
+            if ($ldapData) {
+                $user = LdapAuth::syncOrProvisionUser($ldapData);
+                $authenticated = true;
+            }
+        }
+
+        if (!$authenticated || !$user) {
             AuditLogger::log(
                 action: 'auth.login.failed',
                 details: 'Fehlgeschlagener Anmeldeversuch für Benutzer "' . $username . '".',
@@ -481,32 +497,39 @@ class Auth
         ');
         $stmt->execute([':u' => trim($username)]);
         $user = $stmt->fetch();
-        if (!$user) {
-            self::recordFailedAttempt('webdav', 10, 900, 900);
-            return null;
-        }
-
-        $has2fa = ((int)$user['totp_enabled'] === 1 && $user['totp_secret'] !== '')
-            || (int)$user['email_2fa_enabled'] === 1
-            || (int)$user['passkey_2fa_enabled'] === 1;
 
         $valid = false;
-        // 1. Check dedicated WebDAV App-Password if set
-        if (!empty($user['webdav_token_hash']) && password_verify($password, (string)$user['webdav_token_hash'])) {
-            $valid = true;
-        } elseif (!$has2fa && password_verify($password, (string)$user['password_hash'])) {
-            // 2. If 2FA is not enabled, allow standard account password
-            $valid = true;
-        } elseif ((int)$user['totp_enabled'] === 1 && strlen($password) > 6) {
-            // 3. If TOTP 2FA is active, also allow "AccountPassword" + "6-digit TOTP code" appended
-            $basePw = substr($password, 0, -6);
-            $totpCode = substr($password, -6);
-            if (password_verify($basePw, (string)$user['password_hash']) && TwoFactor::verifyTotpCode((string)$user['totp_secret'], $totpCode)) {
+        if ($user) {
+            $has2fa = ((int)$user['totp_enabled'] === 1 && $user['totp_secret'] !== '')
+                || (int)$user['email_2fa_enabled'] === 1
+                || (int)$user['passkey_2fa_enabled'] === 1;
+
+            // 1. Check dedicated WebDAV App-Password if set
+            if (!empty($user['webdav_token_hash']) && password_verify($password, (string)$user['webdav_token_hash'])) {
+                $valid = true;
+            } elseif (!$has2fa && password_verify($password, (string)$user['password_hash'])) {
+                // 2. If 2FA is not enabled, allow standard account password
+                $valid = true;
+            } elseif ((int)$user['totp_enabled'] === 1 && strlen($password) > 6) {
+                // 3. If TOTP 2FA is active, also allow "AccountPassword" + "6-digit TOTP code" appended
+                $basePw = substr($password, 0, -6);
+                $totpCode = substr($password, -6);
+                if (password_verify($basePw, (string)$user['password_hash']) && TwoFactor::verifyTotpCode((string)$user['totp_secret'], $totpCode)) {
+                    $valid = true;
+                }
+            }
+        }
+
+        // 4. Try LDAP authentication if not valid yet and LDAP is enabled
+        if (!$valid && LdapAuth::isEnabled()) {
+            $ldapData = LdapAuth::authenticate(trim($username), $password);
+            if ($ldapData) {
+                $user = LdapAuth::syncOrProvisionUser($ldapData);
                 $valid = true;
             }
         }
 
-        if (!$valid) {
+        if (!$valid || !$user) {
             self::recordFailedAttempt('webdav', 10, 900, 900);
             return null;
         }
