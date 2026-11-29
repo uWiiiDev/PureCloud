@@ -868,6 +868,53 @@
         initBrowserHistory();
         loadCurrentView();
         initNotifications();
+        setupCrossTabSync();
+    }
+
+    let crossTabSyncInitialized = false;
+    function setupCrossTabSync() {
+        if (crossTabSyncInitialized) return;
+        crossTabSyncInitialized = true;
+
+        const handleFileChange = () => {
+            if (!state.user) return;
+            loadCurrentView();
+        };
+
+        if (typeof BroadcastChannel !== 'undefined') {
+            try {
+                const channel = new BroadcastChannel('purecloud_channel');
+                channel.addEventListener('message', (e) => {
+                    if (e.data && (e.data.type === 'file_updated' || e.data.type === 'refresh_view')) {
+                        handleFileChange();
+                    }
+                });
+            } catch (_) {}
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'purecloud_file_event' && e.newValue) {
+                handleFileChange();
+            }
+        });
+
+        // Auto-refresh when tab/window regains focus or visibility (e.g. returning from Weboffice tab)
+        let lastFocusReload = 0;
+        const onTabActive = () => {
+            if (!state.user) return;
+            const now = Date.now();
+            if (now - lastFocusReload > 2500) {
+                lastFocusReload = now;
+                loadCurrentView();
+            }
+        };
+
+        window.addEventListener('focus', onTabActive);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                onTabActive();
+            }
+        });
     }
 
     async function initNotifications() {

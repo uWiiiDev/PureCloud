@@ -269,6 +269,37 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit,
             alert('Fehler im Weboffice: ' + (event.data?.message || 'Dokument konnte nicht geladen werden'));
         };
 
+        // Real-Time Cross-Tab Notification to PureCloud
+        function notifyPureCloudFileChanged() {
+            const send = () => {
+                const msg = { type: 'file_updated', file_id: <?= (int)$file['id'] ?>, time: Date.now() };
+                try {
+                    const bc = new BroadcastChannel('purecloud_channel');
+                    bc.postMessage(msg);
+                    bc.close();
+                } catch (_) {}
+                try {
+                    localStorage.setItem('purecloud_file_event', JSON.stringify(msg));
+                } catch (_) {}
+            };
+            send();
+            setTimeout(send, 800);
+            setTimeout(send, 2500);
+        }
+
+        config.events.onDocumentStateChange = function(event) {
+            if (event.data === false) {
+                notifyPureCloudFileChanged();
+            }
+        };
+
+        config.events.onSave = function() {
+            notifyPureCloudFileChanged();
+        };
+
+        window.addEventListener('beforeunload', notifyPureCloudFileChanged);
+        window.addEventListener('pagehide', notifyPureCloudFileChanged);
+
         const docEditor = new DocsAPI.DocEditor("editor-container", config);
 
         // Toast Helper
