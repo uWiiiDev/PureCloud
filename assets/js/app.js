@@ -1674,30 +1674,6 @@
                     }));
                 } catch (_) {}
             }
-
-            // 4. Standard Web URLs & Plain Text
-            try {
-                e.dataTransfer.setData('text/uri-list', inlineUrl);
-                e.dataTransfer.setData('text/plain', inlineUrl);
-            } catch (_) {}
-
-            // 5. HTML5 DownloadURL (Chromium / Edge drag-out to desktop / mail clients)
-            try {
-                e.dataTransfer.setData('DownloadURL', `${mime}:${item.name}:${dlUrl}`);
-            } catch (_) {}
-
-            // 7. Generic JSON metadata
-            try {
-                e.dataTransfer.setData('application/json', JSON.stringify({
-                    id: item.id,
-                    name: item.name,
-                    size: item.size_bytes,
-                    mime: mime,
-                    category: item.category,
-                    url: inlineUrl,
-                    download_url: dlUrl
-                }));
-            } catch (_) {}
         }
     }
 
