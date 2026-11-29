@@ -1681,14 +1681,7 @@
                 e.dataTransfer.setData('text/plain', inlineUrl);
             } catch (_) {}
 
-            // 5. Rich HTML snippet (for rich-text editors & OnlyOffice document canvas)
-            if (item.category === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'].includes(ext)) {
-                try {
-                    e.dataTransfer.setData('text/html', `<img src="${inlineUrl}" alt="${esc(item.name)}" title="${esc(item.name)}" style="max-width:100%;height:auto;">`);
-                } catch (_) {}
-            }
-
-            // 6. HTML5 DownloadURL (Chromium / Edge drag-out to desktop / mail clients)
+            // 5. HTML5 DownloadURL (Chromium / Edge drag-out to desktop / mail clients)
             try {
                 e.dataTransfer.setData('DownloadURL', `${mime}:${item.name}:${dlUrl}`);
             } catch (_) {}

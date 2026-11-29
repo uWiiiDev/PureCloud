@@ -612,6 +612,25 @@ try {
                 'folders' => FileManager::getFolderTree($userId),
             ]);
 
+        case 'office_list_images':
+            $pdo = Database::get();
+            $stmt = $pdo->prepare("
+                SELECT id, name, size_bytes, mime_type, storage_name, updated_at
+                FROM files
+                WHERE owner_id = :uid
+                  AND deleted_at IS NULL
+                  AND (category = 'image' OR mime_type LIKE 'image/%')
+                  AND is_encrypted = 0
+                ORDER BY updated_at DESC
+                LIMIT 100
+            ");
+            $stmt->execute([':uid' => $userId]);
+            $images = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            jsonResponse([
+                'ok' => true,
+                'images' => $images,
+            ]);
+
         case 'thumb':
             $fileId = (int)($_GET['id'] ?? 0);
             $access = FileManager::resolveFileAccess($userId, $fileId);

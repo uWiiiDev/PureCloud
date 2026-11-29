@@ -103,12 +103,12 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
             margin: 0;
             padding: 0;
             overflow: hidden;
-            background-color: #1e1e1e;
+            background-color: #0f172a;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         #loading {
             position: absolute;
-            inset: 0;
+            inset: 40px 0 0 0;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -130,28 +130,87 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
             to { transform: rotate(360deg); }
         }
         #editor-container {
+            position: absolute;
+            top: 40px;
+            left: 0;
+            right: 0;
+            bottom: 0;
             width: 100%;
-            height: 100%;
+            height: calc(100% - 40px);
+        }
+        .picker-img-card {
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 6px;
+            background: #0f172a;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: center;
+        }
+        .picker-img-card:hover {
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+            background: #1e293b;
         }
     </style>
     <script type="text/javascript" src="<?= htmlspecialchars($editorData['api_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
 </head>
 <body>
+    <!-- Top Bar with Back Link, Cloud Image Insertion & Drag Target -->
+    <header id="office-topbar" style="position:fixed;top:0;left:0;right:0;height:40px;background:#0f172a;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:100;color:#f8fafc;font-size:13px;user-select:none;">
+        <div style="display:flex;align-items:center;gap:12px;">
+            <a href="index.php" style="color:#38bdf8;text-decoration:none;display:inline-flex;align-items:center;gap:5px;font-weight:600;" title="Zurück zur Dateiübersicht">
+                <span>← Zurück zur Cloud</span>
+            </a>
+            <span style="color:#475569;">|</span>
+            <span style="font-weight:600;color:#f8fafc;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= htmlspecialchars($file['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" id="btn-insert-cloud-image" style="background:#2563eb;color:#ffffff;border:none;padding:5px 14px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background 0.15s ease;" title="Bilder aus PureCloud auswählen und einfügen">
+                <span>🖼️ Bild aus PureCloud einfügen</span>
+            </button>
+            <div id="drop-target-pill" style="border:2px dashed #64748b;border-radius:6px;padding:3px 12px;font-size:11.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;background:rgba(255,255,255,0.03);" title="Ziehen Sie ein Bild oder Dokument hierher">
+                <span>📥 Bild / Dokument hier ablegen</span>
+            </div>
+        </div>
+    </header>
+
     <div id="loading">
         <div class="spinner"></div>
         <p style="margin-top: 1rem; font-size: 0.95rem; font-weight: 500;">Weboffice wird geladen…</p>
         <p style="font-size: 0.8rem; color: #94a3b8; margin: 0;"><?= htmlspecialchars($file['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
     </div>
+
     <div id="editor-container"></div>
 
-    <!-- Drag & Drop Overlay for PureCloud Files & Images -->
-    <div id="drop-overlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.85);backdrop-filter:blur(6px);z-index:9999;flex-direction:column;align-items:center;justify-content:center;color:#ffffff;border:3px dashed #38bdf8;">
-        <div style="background:#1e293b;padding:2rem 2.5rem;border-radius:16px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.15);max-width:440px;">
-            <div id="drop-icon" style="font-size:3.5rem;margin-bottom:0.75rem;">📥</div>
-            <h3 id="drop-title" style="margin:0 0 0.4rem;font-size:1.25rem;font-weight:700;">Datei hier ablegen</h3>
-            <p id="drop-desc" style="margin:0;color:#94a3b8;font-size:0.88rem;line-height:1.4;">
-                Bilder werden an der Cursor-Position eingefügt.<br>Office-Dokumente werden direkt im Weboffice geöffnet.
+    <!-- Drag & Drop Fullscreen Overlay -->
+    <div id="drop-overlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.92);backdrop-filter:blur(6px);z-index:99999;flex-direction:column;align-items:center;justify-content:center;color:#ffffff;border:4px dashed #38bdf8;pointer-events:auto;">
+        <div style="background:#1e293b;padding:2.5rem 3rem;border-radius:20px;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.2);max-width:480px;pointer-events:none;">
+            <div style="font-size:4rem;margin-bottom:0.75rem;">📥</div>
+            <h2 style="margin:0 0 0.5rem;font-size:1.4rem;font-weight:700;color:#ffffff;">Hier ablegen</h2>
+            <p style="margin:0;color:#cbd5e1;font-size:0.95rem;line-height:1.4;">
+                <strong>Bilder:</strong> Werden direkt in das geöffnete Dokument eingefügt.<br>
+                <strong>Office-Dateien:</strong> Werden sofort im Weboffice geöffnet.
             </p>
+        </div>
+    </div>
+
+    <!-- PureCloud Image Picker Modal -->
+    <div id="image-picker-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);z-index:99998;align-items:center;justify-content:center;padding:1rem;">
+        <div style="background:#1e293b;border:1px solid rgba(255,255,255,0.15);border-radius:16px;width:100%;max-width:720px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,0.6);color:#f8fafc;overflow:hidden;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid #334155;">
+                <h3 style="margin:0;font-size:1.15rem;font-weight:700;display:flex;align-items:center;gap:8px;">
+                    <span>🖼️ Bild aus PureCloud auswählen</span>
+                </h3>
+                <button type="button" id="btn-close-image-picker" style="background:transparent;border:none;color:#94a3b8;font-size:1.5rem;cursor:pointer;padding:0 4px;line-height:1;">✕</button>
+            </div>
+            <div id="image-picker-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding:1.25rem;overflow-y:auto;flex:1;min-height:220px;">
+                <div style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">Lade Fotos aus Ihrer Cloud…</div>
+            </div>
+            <div style="padding:0.75rem 1.25rem;border-top:1px solid #334155;background:#0f172a;display:flex;justify-content:flex-end;">
+                <button type="button" id="btn-cancel-image-picker" style="background:#334155;color:#f8fafc;border:none;padding:6px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">Schließen</button>
+            </div>
         </div>
     </div>
 
@@ -164,6 +223,15 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
     <script>
         const config = <?= json_encode($editorData['config'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         config.events = config.events || {};
+
+        let activeInsertContext = 'add';
+
+        // Connect OnlyOffice native "Image from Storage" ribbon button
+        config.events.onRequestInsertImage = function(event) {
+            activeInsertContext = event.data?.c || 'add';
+            openCloudImagePicker();
+        };
+
         config.events.onAppReady = function() {
             const loader = document.getElementById('loading');
             if (loader) {
@@ -171,10 +239,12 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
                 setTimeout(() => loader.remove(), 350);
             }
         };
+
         config.events.onError = function(event) {
             console.error('OnlyOffice Error:', event);
             alert('Fehler im Weboffice: ' + (event.data?.message || 'Dokument konnte nicht geladen werden'));
         };
+
         const docEditor = new DocsAPI.DocEditor("editor-container", config);
 
         // Toast Helper
@@ -190,31 +260,112 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
             toast._t = setTimeout(() => { toast.style.display = 'none'; }, duration);
         }
 
-        // Drag & Drop Listener for PureCloud tab-to-tab transfers
-        const dropOverlay = document.getElementById('drop-overlay');
-        let dragDepth = 0;
+        // Insert Image through OnlyOffice DocsAPI
+        async function insertImageIntoDocument(imageId, imageName) {
+            showOfficeToast(`Füge Bild „${imageName}“ ein…`, '⏳');
+            try {
+                const resp = await fetch(`api.php?action=office_get_image_url&id=${imageId}`);
+                const data = await resp.json();
+                if (!data.ok) {
+                    showOfficeToast(data.error || 'Fehler beim Laden des Bildes.', '⚠️');
+                    return;
+                }
 
-        window.addEventListener('dragenter', (e) => {
-            dragDepth++;
-            if (dropOverlay) dropOverlay.style.display = 'flex';
-        });
-
-        window.addEventListener('dragleave', (e) => {
-            dragDepth--;
-            if (dragDepth <= 0) {
-                dragDepth = 0;
-                if (dropOverlay) dropOverlay.style.display = 'none';
+                if (docEditor && typeof docEditor.insertImage === 'function') {
+                    docEditor.insertImage({
+                        c: activeInsertContext || 'add',
+                        images: [{
+                            fileType: data.fileType || 'png',
+                            url: data.url
+                        }]
+                    });
+                    showOfficeToast(`Bild „${imageName}“ erfolgreich eingefügt!`, '✅');
+                } else {
+                    showOfficeToast('Editor unterstützt das direkte Einfügen gerade nicht.', '⚠️');
+                }
+            } catch (err) {
+                console.error('Insert Image Error:', err);
+                showOfficeToast('Fehler: ' + err.message, '❌');
             }
-        });
+        }
 
-        window.addEventListener('dragover', (e) => {
+        // PureCloud Image Picker Modal
+        const pickerModal = document.getElementById('image-picker-modal');
+        const pickerGrid = document.getElementById('image-picker-grid');
+        const btnInsertImage = document.getElementById('btn-insert-cloud-image');
+        const btnClosePicker = document.getElementById('btn-close-image-picker');
+        const btnCancelPicker = document.getElementById('btn-cancel-image-picker');
+
+        async function openCloudImagePicker() {
+            if (!pickerModal || !pickerGrid) return;
+            pickerModal.style.display = 'flex';
+            pickerGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">Lade Fotos aus Ihrer Cloud…</div>';
+
+            try {
+                const resp = await fetch('api.php?action=office_list_images');
+                const data = await resp.json();
+                if (!data.ok || !data.images || data.images.length === 0) {
+                    pickerGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">Keine Fotos in PureCloud gefunden.</div>';
+                    return;
+                }
+
+                pickerGrid.innerHTML = data.images.map(img => `
+                    <div class="picker-img-card" data-img-id="${img.id}" data-img-name="${img.name}">
+                        <div style="height:90px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:4px;background:#000;">
+                            <img src="api.php?action=thumb&id=${img.id}" alt="${img.name}" style="max-height:100%;max-width:100%;object-fit:cover;" loading="lazy">
+                        </div>
+                        <div style="margin-top:6px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cbd5e1;" title="${img.name}">${img.name}</div>
+                    </div>
+                `).join('');
+
+                pickerGrid.querySelectorAll('.picker-img-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        const id = card.dataset.imgId;
+                        const name = card.dataset.imgName;
+                        pickerModal.style.display = 'none';
+                        insertImageIntoDocument(id, name);
+                    });
+                });
+            } catch (err) {
+                pickerGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:2rem;color:#f87171;">Fehler beim Laden: ${err.message}</div>`;
+            }
+        }
+
+        if (btnInsertImage) btnInsertImage.addEventListener('click', () => {
+            activeInsertContext = 'add';
+            openCloudImagePicker();
+        });
+        if (btnClosePicker) btnClosePicker.addEventListener('click', () => { pickerModal.style.display = 'none'; });
+        if (btnCancelPicker) btnCancelPicker.addEventListener('click', () => { pickerModal.style.display = 'none'; });
+
+        // Drag & Drop Listener for Topbar & Drop Target
+        const dropOverlay = document.getElementById('drop-overlay');
+        const dropTargetPill = document.getElementById('drop-target-pill');
+        const topbar = document.getElementById('office-topbar');
+
+        const activateDropOverlay = (e) => {
+            e.preventDefault();
+            if (dropOverlay) dropOverlay.style.display = 'flex';
+        };
+
+        topbar?.addEventListener('dragenter', activateDropOverlay);
+        topbar?.addEventListener('dragover', activateDropOverlay);
+        dropTargetPill?.addEventListener('dragenter', activateDropOverlay);
+        dropTargetPill?.addEventListener('dragover', activateDropOverlay);
+
+        dropOverlay?.addEventListener('dragover', (e) => {
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
         });
 
-        window.addEventListener('drop', async (e) => {
+        dropOverlay?.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget === null) {
+                dropOverlay.style.display = 'none';
+            }
+        });
+
+        dropOverlay?.addEventListener('drop', async (e) => {
             e.preventDefault();
-            dragDepth = 0;
             if (dropOverlay) dropOverlay.style.display = 'none';
 
             const dt = e.dataTransfer;
@@ -238,7 +389,7 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
                 if (rawItems) cloudItems = JSON.parse(rawItems);
             } catch (_) {}
 
-            // Handle PureCloud Office File -> Switch document
+            // Handle Office File Drop -> Open in Weboffice
             if (pureCloudOffice && pureCloudOffice.id) {
                 showOfficeToast(`Öffne Dokument „${pureCloudOffice.name}“…`, '📂');
                 setTimeout(() => {
@@ -266,30 +417,10 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit)
                 }
             }
 
-            // Handle Image Insert into Active Document
+            // Handle Image Drop -> Insert into Document
             if (pureCloudImage && pureCloudImage.id) {
-                try {
-                    showOfficeToast(`Füge Bild „${pureCloudImage.name}“ ein…`, '⏳');
-                    const resp = await fetch(`api.php?action=office_get_image_url&id=${pureCloudImage.id}`);
-                    const data = await resp.json();
-                    if (!data.ok) {
-                        showOfficeToast(data.error || 'Konnte Bild nicht laden.', '⚠️');
-                        return;
-                    }
-
-                    if (docEditor && typeof docEditor.insertImage === 'function') {
-                        docEditor.insertImage({
-                            fileType: data.fileType || 'png',
-                            url: data.url
-                        });
-                        showOfficeToast(`Bild „${pureCloudImage.name}“ erfolgreich eingefügt!`, '✅');
-                    } else {
-                        showOfficeToast('Editor unterstützt das direkte Einfügen gerade nicht.', '⚠️');
-                    }
-                } catch (err) {
-                    console.error('Image Insert Error:', err);
-                    showOfficeToast('Fehler beim Einfügen: ' + err.message, '❌');
-                }
+                activeInsertContext = 'add';
+                insertImageIntoDocument(pureCloudImage.id, pureCloudImage.name);
                 return;
             }
 
