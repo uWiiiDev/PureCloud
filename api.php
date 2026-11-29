@@ -11,6 +11,7 @@ use Cloud\CryptoVault;
 use Cloud\Database;
 use Cloud\FileManager;
 use Cloud\FunctionalTestSuite;
+use Cloud\LdapAuth;
 use Cloud\NotificationManager;
 use Cloud\OnlyOffice;
 use Cloud\PdfStudio;
