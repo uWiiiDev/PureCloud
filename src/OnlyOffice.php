@@ -8,22 +8,24 @@ use PDO;
 
 class OnlyOffice
 {
-    public const OFFICE_URL_DEFAULT = 'https://office.runready.cloud';
-    public const JWT_SECRET_DEFAULT = 'de11c2b19303b1974dc21fec5daa6a73ad737015b8934d50d8949d818ed5fd30';
+    public const OFFICE_URL_DEFAULT = '';
+    public const JWT_SECRET_DEFAULT = '';
 
     public static function isEnabled(): bool
     {
-        return (int)(Database::getSetting('onlyoffice_enabled', '1')) === 1;
+        return (int)(Database::getSetting('onlyoffice_enabled', '0')) === 1
+            && self::getOfficeUrl() !== ''
+            && self::getJwtSecret() !== '';
     }
 
     public static function getOfficeUrl(): string
     {
-        return rtrim(Database::getSetting('onlyoffice_url', self::OFFICE_URL_DEFAULT) ?? self::OFFICE_URL_DEFAULT, '/');
+        return rtrim(trim((string)(Database::getSetting('onlyoffice_url', self::OFFICE_URL_DEFAULT) ?? self::OFFICE_URL_DEFAULT)), '/');
     }
 
     public static function getJwtSecret(): string
     {
-        return Database::getSetting('onlyoffice_jwt_secret', self::JWT_SECRET_DEFAULT) ?? self::JWT_SECRET_DEFAULT;
+        return trim((string)(Database::getSetting('onlyoffice_jwt_secret', self::JWT_SECRET_DEFAULT) ?? self::JWT_SECRET_DEFAULT));
     }
 
     public static function isSupportedFile(string $fileName): bool
@@ -85,6 +87,9 @@ class OnlyOffice
 
     public static function decodeJwt(string $token, string $secret): ?array
     {
+        if ($secret === '') {
+            return null;
+        }
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             return null;
@@ -104,13 +109,16 @@ class OnlyOffice
     public static function getAppBaseUrl(): string
     {
         $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host  = $_SERVER['HTTP_HOST'] ?? 'runready.cloud';
+        $host  = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
         return "$proto://$host";
     }
 
     public static function createActionToken(int $fileId, int $userId, string $actionType, int $ttl = 86400, int $versionId = 0): string
     {
         $secret = self::getJwtSecret();
+        if ($secret === '') {
+            throw new RuntimeException('Weboffice JWT-Secret ist nicht konfiguriert.');
+        }
         $payload = [
             'file_id'    => $fileId,
             'user_id'    => $userId,
@@ -124,6 +132,9 @@ class OnlyOffice
     public static function verifyActionToken(string $token, string $expectedAction): ?array
     {
         $secret = self::getJwtSecret();
+        if ($secret === '') {
+            return null;
+        }
         $payload = self::decodeJwt($token, $secret);
         if (!$payload) {
             return null;
@@ -141,6 +152,9 @@ class OnlyOffice
     {
         $secret    = self::getJwtSecret();
         $officeUrl = self::getOfficeUrl();
+        if ($officeUrl === '' || $secret === '') {
+            throw new RuntimeException('Weboffice-Server-URL und JWT-Secret müssen in den Admin-Einstellungen konfiguriert werden.');
+        }
         $baseUrl   = self::getAppBaseUrl();
 
         $fileId    = (int)$file['id'];

@@ -6860,7 +6860,7 @@
                 title: 'Konfiguration (.env)',
                 desc: 'Umgebungsvariablen-Vorlage',
                 filename: '.env.example',
-                content: `# Environment Configuration\nAPP_NAME=PureCloud\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=https://runready.cloud\n\nDB_CONNECTION=sqlite\nAPI_KEY=\n`,
+                content: `# Environment Configuration\nAPP_NAME=PureCloud\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=https://cloud.example.com\n\nDB_CONNECTION=sqlite\nAPI_KEY=\n`,
             },
             {
                 id: 'html',
@@ -9198,7 +9198,7 @@
                     <ul style="margin:0;padding-left:1.25rem;font-size:0.9rem;line-height:1.6">
                         <li><strong>Windows Explorer:</strong> „Dieser PC“ ➔ <em>Netzlaufwerk verbinden</em> ➔ Adresse oben eintragen.</li>
                         <li><strong>macOS Finder:</strong> <kbd>Cmd</kbd>+<kbd>K</kbd> ➔ Adresse eintragen und verbinden.</li>
-                        <li><strong>Linux:</strong> Im Dateimanager unter <em>Andere Orte</em> ➔ <code>davs://runready.cloud/webdav.php/</code></li>
+                        <li><strong>Linux:</strong> Im Dateimanager unter <em>Andere Orte</em> ➔ <code>davs://${esc(window.location.host)}/webdav.php/</code></li>
                         <li><strong>App-Passwort:</strong> Unter <em>👤 Profil</em> ➔ <em>📡 WebDAV</em> können Sie ein separates Kennwort für Ihre Netzlaufwerke generieren.</li>
                     </ul>
                 </div>
@@ -9955,14 +9955,14 @@
                         </div>
                         <div class="form-group">
                             <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer">
-                                <input type="checkbox" name="onlyoffice_enabled" value="1" ${(settings.onlyoffice_enabled ?? '1') === '1' ? 'checked' : ''}>
+                                <input type="checkbox" name="onlyoffice_enabled" value="1" ${(settings.onlyoffice_enabled ?? '0') === '1' ? 'checked' : ''}>
                                 <span>Weboffice (OnlyOffice) für Word-, Excel- & PowerPoint-Dokumente aktivieren</span>
                             </label>
                         </div>
                         <div class="form-row" style="margin-bottom:0.75rem;padding:0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
                             <div style="flex:2">
                                 <label class="small muted">Weboffice-Server URL</label>
-                                <input type="url" name="onlyoffice_url" class="input" value="${esc(settings.onlyoffice_url || 'https://office.runready.cloud')}" placeholder="https://office.runready.cloud">
+                                <input type="url" name="onlyoffice_url" class="input" value="${esc(settings.onlyoffice_url || '')}" placeholder="https://office.ihre-domain.de">
                             </div>
                             <div style="flex:2">
                                 <label class="small muted">JWT Secret / Schlüssel (Sicherheit)</label>

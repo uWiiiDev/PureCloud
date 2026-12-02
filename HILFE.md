@@ -138,7 +138,7 @@ Der Administrator kann in den Systemeinstellungen flexible Vorgaben festlegen:
 
 Sie können PureCloud als normales Laufwerk in Ihr Betriebssystem einbinden:
 
-* **Server-Adresse:** `https://runready.cloud/webdav.php/`
+* **Server-Adresse:** `https://<ihre-cloud-domain>/webdav.php/`
 * **Benutzername:** Ihr Cloud-Benutzername
 * **Passwort:** Ihr Cloud-Passwort (oder ein unter `👤 Profil` ➔ `📡 WebDAV` generiertes separates **App-Passwort**)
 
@@ -146,12 +146,12 @@ Sie können PureCloud als normales Laufwerk in Ihr Betriebssystem einbinden:
 * **Windows (Explorer):**
   1. Öffnen Sie den Arbeitsplatz („Dieser PC“).
   2. Klicken Sie oben auf **„Netzlaufwerk verbinden“**.
-  3. Geben Sie die Adresse `https://runready.cloud/webdav.php/` ein und aktivieren Sie „Verbindung bei der Anmeldung wiederherstellen“.
+  3. Geben Sie die Adresse `https://<ihre-cloud-domain>/webdav.php/` ein und aktivieren Sie „Verbindung bei der Anmeldung wiederherstellen“.
 * **macOS (Finder):**
   1. Drücken Sie im Finder **`Cmd + K`** (oder Menü *Gehe zu* ➔ *Mit Server verbinden*).
-  2. Adresse `https://runready.cloud/webdav.php/` eintragen und auf „Verbinden“ klicken.
+  2. Adresse `https://<ihre-cloud-domain>/webdav.php/` eintragen und auf „Verbinden“ klicken.
 * **Linux (GNOME / KDE):**
-  1. Im Dateimanager auf „Andere Orte“ gehen und `davs://runready.cloud/webdav.php/` eingeben.
+  1. Im Dateimanager auf „Andere Orte“ gehen und `davs://<ihre-cloud-domain>/webdav.php/` eingeben.
 * **Smartphones (Android / iOS):**
   1. Verwenden Sie Apps wie *FolderSync*, *Solid Explorer*, *Total Commander* (Android) oder *Documents by Readdle* (iOS).
 

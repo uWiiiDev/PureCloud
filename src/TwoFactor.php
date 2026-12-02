@@ -457,10 +457,10 @@ class TwoFactor
 
         $settings = Database::getSettings();
         $appName  = preg_replace('/[\r\n"]/', '', $settings['app_name'] ?? 'PureCloud') ?: 'PureCloud';
-        $rawHost  = trim((string)($_SERVER['HTTP_HOST'] ?? 'runready.cloud'));
-        $domain   = preg_replace('/:\d+$/', '', $rawHost) ?: 'runready.cloud';
+        $rawHost  = trim((string)($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost')));
+        $domain   = preg_replace('/:\d+$/', '', $rawHost) ?: 'localhost';
         if ($domain === 'localhost' || filter_var($domain, FILTER_VALIDATE_IP) !== false) {
-            $domain = 'runready.cloud';
+            $domain = 'localhost.localdomain';
         }
 
         $fromEmail = !empty($settings['mail_from']) && filter_var($settings['mail_from'], FILTER_VALIDATE_EMAIL)
