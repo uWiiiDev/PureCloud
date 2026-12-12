@@ -148,6 +148,21 @@ $bootData = [
                     🔑 Mit Biometrie / Passkey anmelden
                 </button>
             </div>
+            <?php
+            $oidcCfgFile = __DIR__ . '/storage/oidc_config.php';
+            $oidcCfg = is_file($oidcCfgFile) ? (require $oidcCfgFile) : null;
+            if (is_array($oidcCfg) && !empty($oidcCfg['issuer']) && !empty($oidcCfg['client_id'])):
+                $oidcLabel = htmlspecialchars((string)($oidcCfg['label'] ?? 'SSO'), ENT_QUOTES, 'UTF-8');
+            ?>
+            <div style="margin-top:0.55rem">
+                <a href="/oidc.php?action=login" class="btn btn-primary btn-block" style="display:block;text-align:center;text-decoration:none">
+                    🔐 Mit <?= $oidcLabel ?> anmelden
+                </a>
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($_GET['sso_error'])): ?>
+            <div class="alert alert-error" style="margin-top:0.65rem"><?= htmlspecialchars((string)$_GET['sso_error'], ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
 

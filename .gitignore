@@ -12,3 +12,4 @@
 
 # Desktop Client Build Artifacts
 /desktop/src-tauri/target/
+storage/oidc_config.php
