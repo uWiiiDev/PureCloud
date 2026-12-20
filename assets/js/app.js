@@ -1763,6 +1763,7 @@
         } else {
             renderListView(container, allItems);
         }
+        bindHeicThumbFallbacks(container);
     }
 
     function populateDataTransfer(e, item, dragList) {
@@ -1791,7 +1792,7 @@
             }
 
             // 3. Specific PureCloud Image metadata (for inserting into Weboffice / Photo-Werkstatt)
-            if (item.category === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'].includes(ext)) {
+            if (item.category === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'heic', 'heif', 'avif'].includes(ext)) {
                 try {
                     e.dataTransfer.setData('application/x-purecloud-image', JSON.stringify({
                         id: item.id,
@@ -1822,6 +1823,7 @@
                 const isSel = state.selected.has(key);
                 const isFolder = item.type === 'folder';
                 const hasThumb = !isFolder && item.category === 'image' && !item.is_encrypted;
+                const isHeic = hasThumb && isHeicFile(item.name, item.mime_type);
                 return `
                     <tr data-split-side="${side}" data-key="${key}" data-type="${item.type}" data-id="${item.id}" draggable="${!item.is_group_folder}" class="${isSel ? 'selected' : ''}">
                         <td style="width:32px">
@@ -1830,7 +1832,7 @@
                         <td>
                             <div class="item-cell" data-split-open="${key}" data-side="${side}" style="min-width:140px">
                                 ${hasThumb
-                                    ? `<img class="item-thumb" loading="lazy" src="api.php?action=thumb&id=${item.id}" alt="">`
+                                    ? `<img class="item-thumb" loading="lazy" src="api.php?action=thumb&id=${item.id}"${isHeic ? ` data-heic="1" data-heic-url="api.php?action=thumb&id=${item.id}"` : ''} alt="">`
                                     : `<div class="item-icon">${isFolder ? '📁' : fileIcon(item)}</div>`
                                 }
                                 <div class="item-name-wrap">
@@ -2117,6 +2119,7 @@
                 }
             });
         });
+        bindHeicThumbFallbacks(container);
     }
 
     function renderListView(container, allItems) {
@@ -2217,6 +2220,7 @@
             const isSel = state.selected.has(key);
             const isFolder = item.type === 'folder';
             const hasThumb = !isFolder && item.category === 'image' && !item.is_encrypted && !isTrash;
+            const isHeic = hasThumb && isHeicFile(item.name, item.mime_type);
 
             let badges = '';
             if (item.is_encrypted || item.encrypted_count > 0) {
@@ -2246,7 +2250,7 @@
                             ` : ''}
                             <div class="item-cell" data-open="${key}">
                                 ${hasThumb
-                                    ? `<img class="item-thumb" loading="lazy" src="api.php?action=thumb&id=${item.id}" alt="">`
+                                    ? `<img class="item-thumb" loading="lazy" src="api.php?action=thumb&id=${item.id}"${isHeic ? ` data-heic="1" data-heic-url="api.php?action=thumb&id=${item.id}"` : ''} alt="">`
                                     : `<div class="item-icon">${isFolder ? '📁' : fileIcon(item)}</div>`
                                 }
                                 <div class="item-name-wrap">
@@ -2364,6 +2368,7 @@
             const isSel = state.selected.has(key);
             const isFolder = item.type === 'folder';
             const hasThumb = !isFolder && item.category === 'image' && !item.is_encrypted && !isTrash;
+            const isHeic = hasThumb && isHeicFile(item.name, item.mime_type);
 
             html += `
                 <div class="grid-card ${isSel ? 'selected' : ''}" data-key="${key}" data-type="${item.type}" data-id="${item.id}" draggable="${!isTrash && !item.is_group_folder}">
@@ -2381,7 +2386,7 @@
                     </div>
                     <div class="grid-preview" data-open="${key}">
                         ${hasThumb
-                            ? `<img loading="lazy" src="api.php?action=thumb&id=${item.id}" alt="">`
+                            ? `<img loading="lazy" src="api.php?action=thumb&id=${item.id}"${isHeic ? ` data-heic="1" data-heic-url="api.php?action=thumb&id=${item.id}"` : ''} alt="">`
                             : `<span>${isFolder ? '📁' : fileIcon(item)}</span>`
                         }
                         ${item.is_locked ? '<span class="grid-locked-corner" title="Schreibgeschützt / Gesperrt">🔒</span>' : ''}
@@ -3995,7 +4000,7 @@
         if (mime.startsWith('audio/')) return 'audio';
         if (mime === 'application/pdf') return 'pdf';
         const ext = (name || '').split('.').pop().toLowerCase();
-        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) return 'image';
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico', 'heic', 'heif', 'avif'].includes(ext)) return 'image';
         if (['mp4', 'webm', 'mov', 'mkv', 'ogv', 'm4v'].includes(ext)) return 'video';
         if (['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'opus'].includes(ext)) return 'audio';
         if (ext === 'pdf') return 'pdf';
@@ -4122,6 +4127,12 @@
         }
 
         if (category === 'image') {
+            if (isHeicFile(item.name, item.mime_type || versionsData.mime_type)) {
+                const verImgEl = document.getElementById('ver-current-img');
+                if (verImgEl) {
+                    attachHeicFallback(verImgEl, streamUrl);
+                }
+            }
             setupVersionImageZoom();
         }
     }
@@ -4613,7 +4624,7 @@
         if (!fileName) return false;
         if (state.photoStudioEnabled === false) return false;
         const ext = fileName.split('.').pop().toLowerCase();
-        return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'tiff', 'tif', 'avif', 'cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2', 'pef'].includes(ext);
+        return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'tiff', 'tif', 'avif', 'heic', 'heif', 'cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2', 'pef'].includes(ext);
     }
 
     function openPhotoStudio(file) {
@@ -4787,6 +4798,27 @@
             const wrapEl = $('#gallery-media-wrap');
             const imgEl = $('#gallery-current-img');
             const zoomLabel = $('#gallery-zoom-label');
+            if (imgEl && isHeicFile(file.name, file.mime_type)) {
+                let heicLoader = null;
+                attachHeicFallback(imgEl, streamUrl, {
+                    onStart: () => {
+                        if (!wrapEl) return;
+                        heicLoader = document.createElement('div');
+                        heicLoader.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:0.5rem;background:rgba(15,23,42,0.72);color:#f8fafc;font-size:0.9rem;z-index:5;pointer-events:none';
+                        heicLoader.innerHTML = '<span class="spinner"></span> HEIC-Bild wird dekodiert…';
+                        wrapEl.appendChild(heicLoader);
+                    },
+                    onDone: (ok) => {
+                        if (heicLoader) {
+                            heicLoader.remove();
+                            heicLoader = null;
+                        }
+                        if (!ok) {
+                            toast('HEIC-Bild konnte im Browser nicht dekodiert werden. Sie können es direkt herunterladen.', 'error');
+                        }
+                    },
+                });
+            }
             let scale = 1;
             let translateX = 0;
             let translateY = 0;
@@ -5121,6 +5153,109 @@
         return window.Chart;
     }
 
+    // HEIC/HEIF Client-Side Fallback Decoder (for browsers without native HEIC support when server has no libheif)
+    function isHeicFile(name = '', mime = '') {
+        const ext = (name || '').split('.').pop().toLowerCase();
+        if (ext === 'heic' || ext === 'heif') return true;
+        const m = (mime || '').toLowerCase().split(';')[0].trim();
+        return m === 'image/heic' || m === 'image/heif' || m === 'image/heic-sequence' || m === 'image/heif-sequence';
+    }
+
+    const heicBlobUrlCache = new Map();
+    const heicInFlight = new Map();
+
+    async function ensureHeicConverter() {
+        if (window.HeicTo && typeof window.HeicTo.heicTo === 'function') {
+            return async (blob) => window.HeicTo.heicTo({ blob, type: 'image/jpeg', quality: 0.88 });
+        }
+        if (typeof window.heic2any === 'function') {
+            return async (blob) => {
+                const res = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+                return Array.isArray(res) ? res[0] : res;
+            };
+        }
+        try {
+            await loadScriptOnce('https://cdn.jsdelivr.net/npm/heic-to/dist/iife/heic-to.js');
+            if (window.HeicTo && typeof window.HeicTo.heicTo === 'function') {
+                return async (blob) => window.HeicTo.heicTo({ blob, type: 'image/jpeg', quality: 0.88 });
+            }
+        } catch (_) {}
+        await loadScriptOnce('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js');
+        if (typeof window.heic2any === 'function') {
+            return async (blob) => {
+                const res = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+                return Array.isArray(res) ? res[0] : res;
+            };
+        }
+        throw new Error('HEIC-Konverter konnte nicht geladen werden.');
+    }
+
+    async function convertHeicUrlToObjectUrl(url) {
+        if (heicBlobUrlCache.has(url)) {
+            return heicBlobUrlCache.get(url);
+        }
+        if (heicInFlight.has(url)) {
+            return heicInFlight.get(url);
+        }
+        const promise = (async () => {
+            const resp = await fetch(url, { credentials: 'same-origin' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const blob = await resp.blob();
+            if (blob.type && /^image\/(jpeg|png|webp|gif)$/i.test(blob.type)) {
+                const directUrl = URL.createObjectURL(blob);
+                heicBlobUrlCache.set(url, directUrl);
+                return directUrl;
+            }
+            const convert = await ensureHeicConverter();
+            const jpegBlob = await convert(blob);
+            const objUrl = URL.createObjectURL(jpegBlob);
+            heicBlobUrlCache.set(url, objUrl);
+            return objUrl;
+        })();
+        heicInFlight.set(url, promise);
+        try {
+            return await promise;
+        } finally {
+            heicInFlight.delete(url);
+        }
+    }
+
+    function attachHeicFallback(imgEl, url, opts = {}) {
+        if (!imgEl || !url) return;
+        const cached = heicBlobUrlCache.get(url);
+        if (cached) {
+            imgEl.src = cached;
+            return;
+        }
+        let attempted = false;
+        const handleErr = async () => {
+            if (attempted) return;
+            attempted = true;
+            if (typeof opts.onStart === 'function') opts.onStart();
+            try {
+                const objUrl = await convertHeicUrlToObjectUrl(url);
+                imgEl.src = objUrl;
+                if (typeof opts.onDone === 'function') opts.onDone(true);
+            } catch (err) {
+                if (typeof opts.onDone === 'function') opts.onDone(false, err);
+            }
+        };
+        imgEl.addEventListener('error', handleErr, { once: true });
+        if (imgEl.complete && imgEl.naturalWidth === 0) {
+            handleErr();
+        }
+    }
+
+    function bindHeicThumbFallbacks(container) {
+        if (!container) return;
+        container.querySelectorAll('img[data-heic="1"]').forEach((imgEl) => {
+            const url = imgEl.dataset.heicUrl || imgEl.getAttribute('src');
+            if (url) {
+                attachHeicFallback(imgEl, url);
+            }
+        });
+    }
+
     async function openOcrModal(file) {
         if (activeOcrWorker) {
             try { await activeOcrWorker.terminate(); } catch (_) {}
@@ -5217,6 +5352,11 @@
         const btnClose = $('#btn-ocr-close');
         const langSelect = $('#ocr-lang-select');
         const previewInfo = $('#ocr-preview-info');
+
+        if (!isPdf && isHeicFile(file.name, file.mime_type)) {
+            const ocrImgEl = $('#ocr-img');
+            if (ocrImgEl) attachHeicFallback(ocrImgEl, streamUrl);
+        }
 
         let isRunning = false;
         let isCanceled = false;
@@ -5361,7 +5501,12 @@
                     });
 
                     const imgEl = $('#ocr-img');
-                    const ocrSource = imgEl || streamUrl;
+                    let ocrSource = imgEl || streamUrl;
+                    if (isHeicFile(file.name, file.mime_type) && (!imgEl || !imgEl.naturalWidth)) {
+                        const convertedUrl = await convertHeicUrlToObjectUrl(streamUrl);
+                        if (imgEl) imgEl.src = convertedUrl;
+                        ocrSource = convertedUrl;
+                    }
                     const res = await activeOcrWorker.recognize(ocrSource);
                     const recognized = (res?.data?.text || '').trim();
 
@@ -5782,8 +5927,17 @@
         loadedImg.src = streamUrl;
 
         await new Promise((resolve) => {
+            let triedHeic = false;
             loadedImg.onload = resolve;
-            loadedImg.onerror = () => {
+            loadedImg.onerror = async () => {
+                if (!triedHeic && isHeicFile(file.name, file.mime_type)) {
+                    triedHeic = true;
+                    try {
+                        toast('HEIC-Bild wird für Optimierung dekodiert…');
+                        loadedImg.src = await convertHeicUrlToObjectUrl(streamUrl);
+                        return;
+                    } catch (_) {}
+                }
                 toast('Bild konnte nicht geladen werden.', 'error');
                 resolve();
             };
@@ -7413,7 +7567,7 @@
     function zipEntryIcon(name, isDir) {
         if (isDir) return '📁';
         const ext = (name.split('.').pop() || '').toLowerCase();
-        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) return '🖼️';
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico', 'heic', 'heif', 'avif'].includes(ext)) return '🖼️';
         if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return '🎬';
         if (['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac'].includes(ext)) return '🎵';
         if (ext === 'pdf') return '📕';
@@ -7425,7 +7579,7 @@
 
     function isZipEntryPreviewable(name) {
         const ext = (name.split('.').pop() || '').toLowerCase();
-        return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf', 'mp3', 'wav', 'ogg', 'txt', 'md', 'csv', 'tsv', 'json', 'xml', 'html', 'css', 'js', 'php', 'py', 'sh', 'sql', 'yaml', 'yml', 'log'].includes(ext);
+        return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'heic', 'heif', 'avif', 'pdf', 'mp3', 'wav', 'ogg', 'txt', 'md', 'csv', 'tsv', 'json', 'xml', 'html', 'css', 'js', 'php', 'py', 'sh', 'sql', 'yaml', 'yml', 'log'].includes(ext);
     }
 
     // ZIP Inspector & Selective Extractor Modal
@@ -7572,9 +7726,13 @@
                         previewPanel.classList.remove('hidden');
                         previewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-                        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) {
+                        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'heic', 'heif', 'avif'].includes(ext)) {
                             btnPreviewCopy.classList.add('hidden');
                             previewContent.innerHTML = `<img class="zip-preview-media" src="${streamUrl}" alt="${esc(entryName)}">`;
+                            if (isHeicFile(entryName)) {
+                                const zipImg = previewContent.querySelector('img');
+                                if (zipImg) attachHeicFallback(zipImg, streamUrl);
+                            }
                         } else if (ext === 'pdf') {
                             btnPreviewCopy.classList.add('hidden');
                             previewContent.innerHTML = `<iframe style="width:100%;height:320px;border:none;border-radius:6px" src="${streamUrl}"></iframe>`;

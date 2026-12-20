@@ -661,7 +661,7 @@ class FileManager
     public static function categorizeFile(string $name, string $mime): string
     {
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        if (str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'], true)) {
+        if (str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico', 'heic', 'heif', 'avif'], true)) {
             return 'image';
         }
         if (str_starts_with($mime, 'video/') || in_array($ext, ['mp4', 'webm', 'mov', 'mkv', 'ogv', 'm4v'], true)) {
@@ -1211,7 +1211,7 @@ class FileManager
     public static function purgeThumbnail(string $storageName): void
     {
         $storageName = basename($storageName);
-        foreach (['.webp', '.jpg'] as $ext) {
+        foreach (['.webp', '.jpg', '.preview.jpg'] as $ext) {
             $thumb = Database::THUMBS_DIR . '/' . $storageName . $ext;
             if (is_file($thumb)) {
                 @unlink($thumb);
@@ -1383,6 +1383,9 @@ class FileManager
             'gif'  => 'image/gif',
             'webp' => 'image/webp',
             'svg'  => 'image/svg+xml',
+            'heic' => 'image/heic',
+            'heif' => 'image/heif',
+            'avif' => 'image/avif',
         ];
         if (isset($extMap[$ext])) {
             return $extMap[$ext];
@@ -1563,6 +1566,9 @@ class FileManager
             'gif'  => 'image/gif',
             'webp' => 'image/webp',
             'svg'  => 'image/svg+xml',
+            'heic' => 'image/heic',
+            'heif' => 'image/heif',
+            'avif' => 'image/avif',
             'txt'  => 'text/plain; charset=utf-8',
             'md'   => 'text/markdown; charset=utf-8',
             'csv'  => 'text/csv; charset=utf-8',
@@ -1846,11 +1852,167 @@ class FileManager
      * Streams a physical file to the client with HTTP 206 Partial Content (Range) support
      * and strict sandboxed Content-Security-Policy against Stored XSS.
      */
+    public static function isHeicFile(string $fileName, string $mimeType = ''): bool
+    {
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        if (in_array($ext, ['heic', 'heif'], true)) {
+            return true;
+        }
+        $mime = strtolower(trim(explode(';', $mimeType)[0]));
+        return in_array($mime, ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'], true);
+    }
+
+    private static function canExec(): bool
+    {
+        if (!function_exists('exec')) {
+            return false;
+        }
+        $disabled = array_map('trim', explode(',', (string)ini_get('disable_functions')));
+        return !in_array('exec', $disabled, true);
+    }
+
+    /**
+     * Converts a HEIC/HEIF image to JPEG using the best available server-side decoder
+     * (Imagick, heif-convert, ImageMagick CLI, macOS sips, or ffmpeg).
+     */
+    public static function convertHeicToJpeg(string $srcPath, string $destPath, int $maxDim = 0): bool
+    {
+        if (!is_file($srcPath) || !is_readable($srcPath)) {
+            return false;
+        }
+        $dir = dirname($destPath);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $tmpPath = $destPath . '.' . bin2hex(random_bytes(6)) . '.tmp.jpg';
+        $converted = false;
+
+        // 1. PHP Imagick extension (if compiled with libheif)
+        if (!$converted && extension_loaded('imagick') && class_exists('\\Imagick')) {
+            try {
+                $formats = \Imagick::queryFormats('HEIC');
+                if (!empty($formats) || !empty(\Imagick::queryFormats('HEIF'))) {
+                    $im = new \Imagick();
+                    $im->readImage($srcPath . '[0]');
+                    if (method_exists($im, 'autoOrient')) {
+                        $im->autoOrient();
+                    }
+                    if ($maxDim > 0) {
+                        $w = $im->getImageWidth();
+                        $h = $im->getImageHeight();
+                        if ($w > $maxDim || $h > $maxDim) {
+                            $im->thumbnailImage($maxDim, $maxDim, true);
+                        }
+                    }
+                    $im->setImageFormat('jpeg');
+                    $im->setImageCompressionQuality($maxDim > 0 ? 84 : 90);
+                    $im->stripImage();
+                    if ($im->writeImage($tmpPath) && is_file($tmpPath) && filesize($tmpPath) > 0) {
+                        $converted = true;
+                    }
+                    $im->clear();
+                    $im->destroy();
+                }
+            } catch (\Throwable $e) {
+                @unlink($tmpPath);
+            }
+        }
+
+        // 2. CLI tools fallback (heif-convert, magick/convert, sips, ffmpeg)
+        if (!$converted && self::canExec()) {
+            $eSrc = escapeshellarg($srcPath);
+            $eTmp = escapeshellarg($tmpPath);
+            $quality = $maxDim > 0 ? 84 : 90;
+            $cmds = [];
+
+            // heif-convert (libheif-examples on Linux)
+            $cmds[] = "heif-convert -q {$quality} {$eSrc} {$eTmp} 2>/dev/null";
+
+            // ImageMagick 7 (magick) / ImageMagick 6 (convert)
+            $resizeArg = $maxDim > 0 ? ' -resize ' . escapeshellarg("{$maxDim}x{$maxDim}>") : '';
+            $cmds[] = "magick {$eSrc}[0] -auto-orient{$resizeArg} -quality {$quality} {$eTmp} 2>/dev/null";
+            $cmds[] = "convert {$eSrc}[0] -auto-orient{$resizeArg} -quality {$quality} {$eTmp} 2>/dev/null";
+
+            // macOS built-in sips
+            $sipsResize = $maxDim > 0 ? " -Z {$maxDim}" : '';
+            $cmds[] = "/usr/bin/sips -s format jpeg -s formatOptions {$quality}{$sipsResize} {$eSrc} --out {$eTmp} >/dev/null 2>&1";
+
+            // ffmpeg fallback
+            $vfArg = $maxDim > 0 ? " -vf " . escapeshellarg("scale='min({$maxDim},iw)':'min({$maxDim},ih)':force_original_aspect_ratio=decrease") : '';
+            $cmds[] = "ffmpeg -y -v error -i {$eSrc}{$vfArg} -frames:v 1 -q:v 2 {$eTmp} 2>/dev/null";
+
+            foreach ($cmds as $cmd) {
+                @unlink($tmpPath);
+                $out = [];
+                $code = 1;
+                @exec($cmd, $out, $code);
+                if ($code === 0 && is_file($tmpPath) && filesize($tmpPath) > 0) {
+                    $converted = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$converted || !is_file($tmpPath) || filesize($tmpPath) === 0) {
+            @unlink($tmpPath);
+            return false;
+        }
+
+        // If a maxDim was requested and the CLI tool (e.g. heif-convert) produced full-res JPEG, resize via GD
+        if ($maxDim > 0 && function_exists('imagecreatefromjpeg')) {
+            $img = @imagecreatefromjpeg($tmpPath);
+            if ($img) {
+                $w = imagesx($img);
+                $h = imagesy($img);
+                if ($w > $maxDim || $h > $maxDim) {
+                    $scale = min($maxDim / max(1, $w), $maxDim / max(1, $h));
+                    $nw = max(1, (int)round($w * $scale));
+                    $nh = max(1, (int)round($h * $scale));
+                    $dst = imagecreatetruecolor($nw, $nh);
+                    imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                    @imagejpeg($dst, $tmpPath, 84);
+                    unset($dst);
+                }
+                unset($img);
+            }
+        }
+
+        if (!@rename($tmpPath, $destPath)) {
+            @copy($tmpPath, $destPath);
+            @unlink($tmpPath);
+        }
+
+        return is_file($destPath) && filesize($destPath) > 0;
+    }
+
     public static function streamPhysicalFile(string $filePath, string $downloadName, string $mimeType, bool $inline = false): never
     {
         if (!is_file($filePath) || !is_readable($filePath)) {
             http_response_code(404);
             exit('Datei nicht gefunden.');
+        }
+
+        // For inline browser display of HEIC/HEIF images, serve a cached JPEG conversion if possible
+        if ($inline && self::isHeicFile($downloadName, $mimeType)) {
+            $realDir = realpath(dirname($filePath));
+            $filesDir = realpath(Database::FILES_DIR);
+            if ($realDir !== false && $filesDir !== false && $realDir === $filesDir) {
+                $previewPath = Database::THUMBS_DIR . '/' . basename($filePath) . '.preview.jpg';
+            } else {
+                $previewPath = Database::THUMBS_DIR . '/' . sha1($filePath . '|' . (@filemtime($filePath) ?: 0)) . '.preview.jpg';
+            }
+            if (!is_file($previewPath)) {
+                self::convertHeicToJpeg($filePath, $previewPath, 0);
+            }
+            if (is_file($previewPath) && filesize($previewPath) > 0) {
+                $filePath = $previewPath;
+                $mimeType = 'image/jpeg';
+                $downloadName = preg_replace('/\.(heic|heif)$/i', '.jpg', $downloadName) ?: ($downloadName . '.jpg');
+                header('Cache-Control: private, max-age=86400');
+            } else {
+                $mimeType = 'image/heic';
+            }
         }
 
         // Prevent Stored XSS: never serve HTML/XML/JS inline; force attachment and apply strict CSP sandbox
@@ -1968,7 +2130,26 @@ class FileManager
         $thumbMime = $useWebp ? 'image/webp' : 'image/jpeg';
         $thumbPath = Database::THUMBS_DIR . '/' . $storageName . $thumbExt;
 
-        if (!is_file($thumbPath) && function_exists('imagecreatefromstring')) {
+        $isHeic = self::isHeicFile((string)($file['name'] ?? ''), (string)($file['mime_type'] ?? ''));
+
+        if (!is_file($thumbPath) && $isHeic) {
+            $tmpJpg = Database::THUMBS_DIR . '/' . $storageName . '.heic_thumb.tmp.jpg';
+            if (self::convertHeicToJpeg($srcPath, $tmpJpg, 240)) {
+                if ($useWebp && function_exists('imagecreatefromjpeg')) {
+                    $img = @imagecreatefromjpeg($tmpJpg);
+                    if ($img) {
+                        @imagewebp($img, $thumbPath, 80);
+                        unset($img);
+                        @unlink($tmpJpg);
+                    } else {
+                        @rename($tmpJpg, $thumbPath);
+                        $thumbMime = 'image/jpeg';
+                    }
+                } else {
+                    @rename($tmpJpg, $thumbPath);
+                }
+            }
+        } elseif (!is_file($thumbPath) && function_exists('imagecreatefromstring')) {
             $raw = @file_get_contents($srcPath);
             $img = $raw !== false ? @imagecreatefromstring($raw) : false;
             unset($raw);

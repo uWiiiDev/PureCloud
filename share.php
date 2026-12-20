@@ -304,9 +304,51 @@ function formatBytesShare(int $bytes): string
                 <p class="muted"><?= formatBytesShare((int)$rootItem['size_bytes']) ?> · <?= htmlspecialchars($rootItem['mime_type']) ?></p>
 
                 <?php if (!$isEnc && $cat === 'image'): ?>
+                    <?php $isHeicShare = FileManager::isHeicFile($rootItem['name'], $rootItem['mime_type']); ?>
                     <div class="share-preview-box">
-                        <img src="share.php?t=<?= urlencode($token) ?>&dl=1&inline=1" alt="<?= htmlspecialchars($rootItem['name']) ?>">
+                        <img id="share-preview-img" src="share.php?t=<?= urlencode($token) ?>&dl=1&inline=1" alt="<?= htmlspecialchars($rootItem['name']) ?>">
                     </div>
+                    <?php if ($isHeicShare): ?>
+                    <script>
+                    (function () {
+                        var img = document.getElementById('share-preview-img');
+                        if (!img) return;
+                        var attempted = false;
+                        function loadScript(src) {
+                            return new Promise(function (resolve, reject) {
+                                var s = document.createElement('script');
+                                s.src = src;
+                                s.async = true;
+                                s.onload = resolve;
+                                s.onerror = reject;
+                                document.head.appendChild(s);
+                            });
+                        }
+                        function fallbackDecode() {
+                            if (attempted) return;
+                            attempted = true;
+                            var url = img.getAttribute('src');
+                            fetch(url, { credentials: 'same-origin' })
+                                .then(function (r) { return r.blob(); })
+                                .then(function (blob) {
+                                    return loadScript('https://cdn.jsdelivr.net/npm/heic-to/dist/iife/heic-to.js')
+                                        .then(function () { return window.HeicTo.heicTo({ blob: blob, type: 'image/jpeg', quality: 0.88 }); })
+                                        .catch(function () {
+                                            return loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js')
+                                                .then(function () { return window.heic2any({ blob: blob, toType: 'image/jpeg', quality: 0.88 }); })
+                                                .then(function (res) { return Array.isArray(res) ? res[0] : res; });
+                                        });
+                                })
+                                .then(function (jpegBlob) {
+                                    if (jpegBlob) img.src = URL.createObjectURL(jpegBlob);
+                                })
+                                .catch(function () {});
+                        }
+                        img.addEventListener('error', fallbackDecode, { once: true });
+                        if (img.complete && img.naturalWidth === 0) fallbackDecode();
+                    })();
+                    </script>
+                    <?php endif; ?>
                 <?php elseif (!$isEnc && $cat === 'video'): ?>
                     <div class="share-preview-box">
                         <video controls preload="metadata" src="share.php?t=<?= urlencode($token) ?>&dl=1&inline=1"></video>

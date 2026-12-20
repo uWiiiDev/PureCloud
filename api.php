@@ -655,6 +655,8 @@ try {
                       OR f.name LIKE '%.gif'
                       OR f.name LIKE '%.bmp'
                       OR f.name LIKE '%.svg'
+                      OR f.name LIKE '%.heic'
+                      OR f.name LIKE '%.heif'
                   )
                 ORDER BY f.updated_at DESC
                 LIMIT 100

@@ -503,7 +503,7 @@ $editorData = OnlyOffice::buildEditorConfig($userId, $userName, $file, $canEdit,
                     return;
                 }
 
-                const imgExts = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
+                const imgExts = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'heic', 'heif'];
                 if (imgExts.includes(ext) || item.category === 'image') {
                     pureCloudImage = { id: item.id, name: item.name, ext: ext };
                 }
