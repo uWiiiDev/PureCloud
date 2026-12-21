@@ -1898,6 +1898,9 @@ class FileManager
                     if (method_exists($im, 'autoOrient')) {
                         $im->autoOrient();
                     }
+                    if (defined('\\Imagick::COLORSPACE_SRGB')) {
+                        $im->transformImageColorspace(\Imagick::COLORSPACE_SRGB);
+                    }
                     if ($maxDim > 0) {
                         $w = $im->getImageWidth();
                         $h = $im->getImageHeight();
@@ -1938,9 +1941,8 @@ class FileManager
             $sipsResize = $maxDim > 0 ? " -Z {$maxDim}" : '';
             $cmds[] = "/usr/bin/sips -s format jpeg -s formatOptions {$quality}{$sipsResize} {$eSrc} --out {$eTmp} >/dev/null 2>&1";
 
-            // ffmpeg fallback
-            $vfArg = $maxDim > 0 ? " -vf " . escapeshellarg("scale='min({$maxDim},iw)':'min({$maxDim},ih)':force_original_aspect_ratio=decrease") : '';
-            $cmds[] = "ffmpeg -y -v error -i {$eSrc}{$vfArg} -frames:v 1 -q:v 2 {$eTmp} 2>/dev/null";
+            // Note: ffmpeg is intentionally NOT used here because it selects standalone
+            // grayscale HDR gain-map / depth streams instead of assembling HEIC tile grids.
 
             foreach ($cmds as $cmd) {
                 @unlink($tmpPath);
