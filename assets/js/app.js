@@ -2804,6 +2804,7 @@
                 } else {
                     itemsHtml += `<button type="button" class="dropdown-item" data-ctx-act="rename">✏️ Umbenennen</button>`;
                 }
+                itemsHtml += `<button type="button" class="dropdown-item" data-ctx-act="prefix_date">📅 Datumsstempel voranstellen (YYYYMMDD)</button>`;
                 itemsHtml += `<button type="button" class="dropdown-item dropdown-item-danger" data-ctx-act="trash">🗑️ In den Papierkorb</button>`;
                 itemsHtml += `<button type="button" class="dropdown-item text-danger" data-ctx-act="shred">💥 Sicher vernichten (Shredder)</button>`;
             }
@@ -3532,6 +3533,30 @@
             case 'rename':
                 openRenameModal(item);
                 break;
+
+            case 'prefix_date': {
+                const now = new Date();
+                const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+                const targets = state.selected.size > 1 ? Array.from(state.selected.values()) : [item];
+                let renamedCount = 0;
+                try {
+                    for (const t of targets) {
+                        if (new RegExp(`^${ymd}[_\\- ]`).test(t.name)) continue;
+                        const newName = `${ymd}_${t.name}`;
+                        await apiPost('rename', { type: t.type, id: t.id, name: newName, old_name: t.name });
+                        renamedCount++;
+                    }
+                    if (renamedCount > 0) {
+                        toast(`Datumsstempel ${ymd}_ vorangestellt (${renamedCount}).`);
+                        loadCurrentView();
+                    } else {
+                        toast(`Datumsstempel ${ymd}_ ist bereits vorhanden.`);
+                    }
+                } catch (err) {
+                    toast(err.message, 'error');
+                }
+                break;
+            }
 
             case 'trash':
                 try {

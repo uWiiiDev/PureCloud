@@ -1901,6 +1901,9 @@ class FileManager
                     if (defined('\\Imagick::COLORSPACE_SRGB')) {
                         $im->transformImageColorspace(\Imagick::COLORSPACE_SRGB);
                     }
+                    if (method_exists($im, 'autoOrient')) {
+                        @$im->autoOrient();
+                    }
                     if ($maxDim > 0) {
                         $w = $im->getImageWidth();
                         $h = $im->getImageHeight();
@@ -1965,6 +1968,7 @@ class FileManager
         if ($maxDim > 0 && function_exists('imagecreatefromjpeg')) {
             $img = @imagecreatefromjpeg($tmpPath);
             if ($img) {
+                $img = self::orientGdImage($img, $tmpPath);
                 $w = imagesx($img);
                 $h = imagesy($img);
                 if ($w > $maxDim || $h > $maxDim) {
@@ -2108,6 +2112,41 @@ class FileManager
     }
 
     /**
+     * Rotates/flips a GD image resource according to the source file's EXIF Orientation tag.
+     */
+    private static function orientGdImage($img, string $srcPath)
+    {
+        if (!$img || !function_exists('exif_read_data')) {
+            return $img;
+        }
+        $exif = @exif_read_data($srcPath);
+        $orientation = (int)($exif['Orientation'] ?? 1);
+        if ($orientation <= 1 || $orientation > 8) {
+            return $img;
+        }
+
+        if (in_array($orientation, [2, 4, 5, 7], true) && function_exists('imageflip')) {
+            @imageflip($img, IMG_FLIP_HORIZONTAL);
+        }
+
+        $angle = match ($orientation) {
+            3, 4 => 180,
+            5, 6 => 270,
+            7, 8 => 90,
+            default => 0,
+        };
+
+        if ($angle !== 0 && function_exists('imagerotate')) {
+            $rotated = @imagerotate($img, $angle, 0);
+            if ($rotated) {
+                imagedestroy($img);
+                return $rotated;
+            }
+        }
+        return $img;
+    }
+
+    /**
      * Generates and serves a 240x240 thumbnail for images.
      */
     public static function serveThumbnail(array $file): never
@@ -2156,6 +2195,7 @@ class FileManager
             $img = $raw !== false ? @imagecreatefromstring($raw) : false;
             unset($raw);
             if ($img) {
+                $img = self::orientGdImage($img, $srcPath);
                 $w = imagesx($img);
                 $h = imagesy($img);
                 $maxDim = 240;
